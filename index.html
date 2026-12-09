@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>星布谷地日常助手</title>
+    <title>星布谷地日常助手 v12</title>
     <script src="./Sortable.min.js"></script>
     <style>
         :root {
@@ -109,7 +109,8 @@
         .task-name { font-size: 16px; font-weight: 500; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;}
         .task-name.editable::after { content: '✎'; font-size: 12px; color: #cbd5e1; }
         .task-progress { font-size: 13px; color: var(--text-light); }
-        /* 备注样式调整 */
+        /* 备注样式 */
+        .task-remark-title { font-weight: bold; color: #b5a28e; margin-right: 4px; }
         .task-remark { font-size: 12px; color: #a8a29e; margin-top: 4px; line-height: 1.3; }
         .reset-info { font-size: 11px; color: #a8a29e; margin-top: 4px; }
         
@@ -244,10 +245,19 @@
                 <label>主任务名称</label>
                 <input type="text" id="inputName" placeholder="如：云果、流星">
             </div>
-            <div class="input-group">
-                <label>备注内容 (选填)</label>
-                <textarea id="inputRemark" placeholder="如：NPC在二楼 / 需要带2个苹果..."></textarea>
+            
+            <!-- 备注升级为标题+内容 -->
+            <div class="row" style="margin-bottom: 16px;">
+                <div class="input-group" style="flex: 0 0 80px; margin-bottom: 0;">
+                    <label>备注标题</label>
+                    <input type="text" id="inputRemarkTitle" value="注：" placeholder="注：">
+                </div>
+                <div class="input-group" style="flex: 1; margin-bottom: 0;">
+                    <label>备注内容</label>
+                    <textarea id="inputRemark" placeholder="如：NPC在二楼 / 需要带2个苹果..." style="height: 44px; padding: 12px;"></textarea>
+                </div>
             </div>
+
             <div class="checkbox-group">
                 <input type="checkbox" id="hasSubTask" onchange="toggleSubTaskMode()">
                 <label for="hasSubTask" style="margin:0; font-size:15px; font-weight:bold; cursor:pointer;">设为“包含子任务”的大任务</label>
@@ -332,9 +342,10 @@
     </div>
 
     <script>
-        const STORAGE_KEY = 'PetitPlanetTasks_Final'; 
+        // 版本号升级到 v12
+        const STORAGE_KEY = 'PetitPlanetTasks_Final_v12'; 
         let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY));
-        let groupOrder = JSON.parse(localStorage.getItem('PetitPlanetGroupOrder')) || ['友邻', '采集', '冬季日常', '无分类'];
+        let groupOrder = JSON.parse(localStorage.getItem('PetitPlanetGroupOrder_v12')) || ['友邻', '采集', '冬季日常', '无分类'];
         
         let isGlobalSortLocked = JSON.parse(localStorage.getItem('PetitPlanetGlobalLock')) || false;
         let groupLocks = JSON.parse(localStorage.getItem('PetitPlanetGroupLocks')) || {}; 
@@ -344,14 +355,14 @@
                 { id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true, stayInTodo: true },
                 { id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, isPinned: true },
                 { id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none', isPinned: true, stayInTodo: true },
-                { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remark: '' },
+                { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remarkTitle: '注：', remark: '' },
                 { id: 13, group: '友邻', name: '每周聚会', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6), stayInTodo: true },
-                { id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 101, name: '聊天', current: 0, max: 1 }, { id: 102, name: '送礼', current: 0, max: 1 } ] },
-                { id: 2, group: '采集', name: '流星', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 201, name: '漂流星', current: 0, max: 1 }, { id: 202, name: '飞流星', current: 0, max: 3 } ] },
-                { id: 8, group: '采集', name: '矿石', isParent: false, current: 0, max: 10, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remark: '上限为5~10个，视自己每日刷新数量的情况决定' },
-                { id: 9, group: '采集', name: '土包', isParent: false, current: 0, max: 4, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
-                { id: 10, group: '冬季日常', name: '雪堆', isParent: false, current: 0, max: 5, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
-                { id: 11, group: '冬季日常', name: '推雪人', isParent: false, current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) }
+                { id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 101, name: '聊天', current: 0, max: 1, remarkTitle: '注：', remark: '' }, { id: 102, name: '送礼', current: 0, max: 1, remarkTitle: '注：', remark: '' } ] },
+                { id: 2, group: '采集', name: '流星', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 201, name: '漂流星', current: 0, max: 1, remarkTitle: '注：', remark: '' }, { id: 202, name: '飞流星', current: 0, max: 3, remarkTitle: '注：', remark: '' } ] },
+                { id: 8, group: '采集', name: '矿石', isParent: false, current: 0, max: 10, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remarkTitle: '注：', remark: '上限为5~10个，视自己每日刷新数量的情况决定' },
+                { id: 9, group: '采集', name: '土包', isParent: false, current: 0, max: 4, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remarkTitle: '注：', remark: '' },
+                { id: 10, group: '冬季日常', name: '雪堆', isParent: false, current: 0, max: 5, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remarkTitle: '注：', remark: '' },
+                { id: 11, group: '冬季日常', name: '推雪人', isParent: false, current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remarkTitle: '注：', remark: '' }
             ];
             saveData();
         }
@@ -384,19 +395,29 @@
             else { compost.isTimer = true; compost.group = ''; compost.resetType = 'none'; delete compost.hour; delete compost.nextReset; compost.isPinned = true; compost.stayInTodo = true; }
             
             let wanxiang = tasks.find(t => t.name === '万象馆问答');
-            if (!wanxiang) { tasks.push({ id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remark: '' }); changed = true; } 
-            else { wanxiang.group = ''; wanxiang.remark = ''; }
+            if (!wanxiang) { tasks.push({ id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remarkTitle: '注：', remark: '' }); changed = true; } 
+            else { wanxiang.group = ''; wanxiang.remarkTitle = '注：'; wanxiang.remark = ''; }
 
             let kuangshi = tasks.find(t => t.name === '矿石');
             if (kuangshi) { 
+                kuangshi.remarkTitle = '注：';
                 kuangshi.remark = '上限为5~10个，视自己每日刷新数量的情况决定'; 
             }
             
             let yunguo = tasks.find(t => t.name === '云果');
             if (yunguo) yunguo.group = '友邻';
 
+            // 升级旧数据：如果没有 remarkTitle 就默认加上，并将旧的 remark 保留
             tasks.forEach(t => {
+                if (t.remarkTitle === undefined) { t.remarkTitle = '注：'; changed = true; }
                 if (t.remark === undefined) { t.remark = ''; changed = true; }
+                
+                if (t.subTasks) {
+                    t.subTasks.forEach(st => {
+                        if (st.remarkTitle === undefined) { st.remarkTitle = '注：'; changed = true; }
+                        if (st.remark === undefined) { st.remark = ''; changed = true; }
+                    });
+                }
             });
 
             if (changed) saveData();
@@ -438,7 +459,7 @@
                     });
                     groupOrder.forEach(g => { if(!newGroupOrder.includes(g) && g !== '置顶区域') newGroupOrder.push(g); });
                     groupOrder = newGroupOrder;
-                    localStorage.setItem('PetitPlanetGroupOrder', JSON.stringify(groupOrder));
+                    localStorage.setItem('PetitPlanetGroupOrder_v12', JSON.stringify(groupOrder));
                     render();
                 }
             });
@@ -720,16 +741,30 @@
             const canEdit = !isPinnedTask && !isGroupEditLocked;
             const editClick = canEdit ? `onclick="openModal(${task.id})"` : '';
             const nameClass = canEdit ? 'editable' : '';
-            // 备注使用“注：”
-            const remarkHtml = task.remark ? `<div class="task-remark">注：${task.remark}</div>` : '';
+            
+            // 渲染备注（带标题）
+            let remarkHtml = '';
+            if (task.remark && task.remark.trim() !== '') {
+                let rTitle = task.remarkTitle || '注：';
+                // 自动补全冒号
+                if (rTitle && !rTitle.endsWith('：') && !rTitle.endsWith(':')) rTitle += '：';
+                remarkHtml = `<div class="task-remark"><span class="task-remark-title">${rTitle}</span>${task.remark}</div>`;
+            }
 
             if (task.isParent) {
                 let subTasksHtml = task.subTasks.map(st => {
                     let stDone = st.current >= st.max;
+                    let subRemark = '';
+                    if (st.remark && st.remark.trim() !== '') {
+                        let sTitle = st.remarkTitle || '注：';
+                        if (sTitle && !sTitle.endsWith('：') && !sTitle.endsWith(':')) sTitle += '：';
+                        subRemark = `<span style="font-size:10px; color:#a8a29e; margin-left:4px;">${sTitle}${st.remark}</span>`;
+                    }
                     return `
                         <div class="sub-task-row ${stDone?'done':''}" data-id="${st.id}">
-                            <div class="sub-name ${canEdit ? 'editable' : ''}" ${editClick}>
-                                ${(!stDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="sub-drag-handle">☰</span>' : ''} ${st.name}
+                            <div class="sub-name ${canEdit ? 'editable' : ''}" ${editClick} style="display:flex; flex-direction:column; align-items:flex-start;">
+                                <div>${(!stDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="sub-drag-handle">☰</span>' : ''} ${st.name}</div>
+                                ${subRemark}
                             </div>
                             <div class="controls">
                                 ${!stDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">−</button><div class="count-display">${st.current}/${st.max}</div><button class="btn-circle plus" onclick="changeCount(${task.id}, ${st.id}, 1)">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">−</button><span class="done-text" style="margin-left:8px;">✓ 已完成</span>`}
@@ -786,8 +821,6 @@
             }
             else {
                 let syncTip = '';
-                
-                // 隐藏“每周聚会”的拖拽图标，其他按正常逻辑
                 let showHandle = !isDone && !groupLocks[gName]?.sort && !isPinnedTask;
                 if (task.name === '每周聚会') showHandle = false;
 
@@ -909,11 +942,22 @@
             if (isChecked && document.getElementById('subTaskInputs').children.length === 0) addSubTaskInput();
         }
 
-        function addSubTaskInput(name = '', max = 1) {
+        // 带标题和内容的子任务输入
+        function addSubTaskInput(name = '', max = 1, remarkTitle = '注：', remark = '') {
             const container = document.getElementById('subTaskInputs');
             const div = document.createElement('div');
             div.className = 'sub-input-row';
-            div.innerHTML = `<input type="text" placeholder="子任务名 (如:聊天)" value="${name}"><input type="number" class="num" placeholder="上限" value="${max}" min="1"><button class="btn-remove-sub" onclick="this.parentElement.remove()">删</button>`;
+            div.innerHTML = `
+                <div class="sub-input-left">
+                    <input type="text" class="s-name" placeholder="子任务名 (如:聊天)" value="${name}" style="width:100%;">
+                    <div class="sub-remark-row">
+                        <input type="text" class="s-r-title" placeholder="标题" value="${remarkTitle}" style="width:60px; padding:4px;">
+                        <input type="text" class="s-r-content" placeholder="备注内容" value="${remark}" style="flex:1; padding:4px;">
+                    </div>
+                </div>
+                <input type="number" class="num" placeholder="上限" value="${max}" min="1" style="margin-top:0; padding:8px 4px;">
+                <button class="btn-remove-sub" onclick="this.parentElement.remove()" style="margin-top:0;">删</button>
+            `;
             container.appendChild(div);
         }
 
@@ -923,6 +967,7 @@
             const subInputs = document.getElementById('subTaskInputs');
             const inputName = document.getElementById('inputName');
             const inputGroup = document.getElementById('inputGroup');
+            const inputRemarkTitle = document.getElementById('inputRemarkTitle');
             const inputRemark = document.getElementById('inputRemark');
             inputGroup.disabled = false; 
             
@@ -940,6 +985,7 @@
 
                 btnDelete.style.display = task.isFixed ? 'none' : 'block';
                 inputName.value = task.name;
+                inputRemarkTitle.value = task.remarkTitle || '注：';
                 inputRemark.value = task.remark || '';
                 document.getElementById('inputResetType').value = task.resetType;
                 document.getElementById('hasSubTask').checked = task.isParent;
@@ -947,7 +993,7 @@
                 if (task.isParent) {
                     document.getElementById('inputMax').value = 1;
                     subInputs.innerHTML = '';
-                    task.subTasks.forEach(st => addSubTaskInput(st.name, st.max));
+                    task.subTasks.forEach(st => addSubTaskInput(st.name, st.max, st.remarkTitle || '注：', st.remark || ''));
                 } else {
                     document.getElementById('inputMax').value = task.max;
                     subInputs.innerHTML = '';
@@ -961,6 +1007,7 @@
                 btnDelete.style.display = 'none';
                 inputGroup.value = defaultGroup === '无分类' ? '' : defaultGroup;
                 inputName.value = '';
+                inputRemarkTitle.value = '注：';
                 inputRemark.value = '';
                 document.getElementById('inputMax').value = '1';
                 document.getElementById('inputResetType').value = 'daily';
@@ -978,6 +1025,7 @@
         function saveTask() {
             const group = document.getElementById('inputGroup').value.trim();
             const name = document.getElementById('inputName').value.trim();
+            const remarkTitle = document.getElementById('inputRemarkTitle').value.trim();
             const remark = document.getElementById('inputRemark').value.trim();
             const isParent = document.getElementById('hasSubTask').checked;
             const resetType = document.getElementById('inputResetType').value;
@@ -994,7 +1042,7 @@
                 return alert(`在【${checkGroupName}】分类下，已经存在名为“${name}”的任务了，请勿重复添加！`);
             }
 
-            let taskData = { group, name, remark, isParent, resetType };
+            let taskData = { group, name, remarkTitle, remark, isParent, resetType };
 
             if (resetType === 'daily') {
                 let hour = parseInt(document.getElementById('inputHour').value) || 0;
@@ -1012,8 +1060,11 @@
                 let subTasks = [];
                 const rows = document.getElementById('subTaskInputs').children;
                 for (let row of rows) {
-                    let sName = row.querySelector('input[type="text"]').value.trim();
-                    let sMax = parseInt(row.querySelector('input[type="number"]').value);
+                    let sName = row.querySelector('.s-name').value.trim();
+                    let sTitle = row.querySelector('.s-r-title').value.trim() || '注：';
+                    let sRemark = row.querySelector('.s-r-content').value.trim();
+                    let sMax = parseInt(row.querySelector('.num').value);
+                    
                     if (sName && sMax > 0) {
                         if (subTasks.some(st => st.name === sName)) {
                             return alert(`子任务中已经存在“${sName}”了，请勿重复！`);
@@ -1023,7 +1074,14 @@
                             const oldTask = tasks.find(t => t.id === editingTaskId);
                             if (oldTask && oldTask.subTasks) oldSt = oldTask.subTasks.find(s => s.name === sName);
                         }
-                        subTasks.push({ id: oldSt ? oldSt.id : Date.now() + Math.random(), name: sName, max: sMax, current: oldSt ? Math.min(oldSt.current, sMax) : 0 });
+                        subTasks.push({ 
+                            id: oldSt ? oldSt.id : Date.now() + Math.random(), 
+                            name: sName, 
+                            remarkTitle: sTitle,
+                            remark: sRemark,
+                            max: sMax, 
+                            current: oldSt ? Math.min(oldSt.current, sMax) : 0 
+                        });
                     }
                 }
                 if (subTasks.length === 0) return alert('请至少添加一个有效的子任务');
