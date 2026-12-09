@@ -8,5 +8,19 @@
   "short_name": "星布谷地",
   "start_url": "/",
   "theme_color": "#ffffff",
-  "description": "星布谷地日常助手，用于记录每日任务和打卡"
+  "description": "星布谷地日常助手，用于记录每日任务和打卡",
+  "icons": [
+  {
+    "src": "./launchericon-192x192.png",
+    "sizes": "192x192",
+    "type": "image/png",
+    "purpose": "any"
+  },
+  {
+    "src": "./launchericon-512x512.png",
+    "sizes": "512x512",
+    "type": "image/png",
+    "purpose": "any"
+  }
+  ]
 }
