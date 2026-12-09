@@ -19,7 +19,7 @@
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: var(--bg); color: var(--text); padding-bottom: 150px; /* 增加了底部留白，防遮挡 */
+            background-color: var(--bg); color: var(--text); padding-bottom: 150px;
         }
         .header {
             background: var(--card-bg); padding: 16px; text-align: center;
@@ -107,13 +107,14 @@
             box-shadow: 0 4px 12px rgba(212, 163, 115, 0.4); display: flex; justify-content: center; align-items: center; cursor: pointer; z-index: 20;
         }
 
-        /* 弹窗 */
+        /* 弹窗基础 */
         .modal { display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.5); z-index: 100; justify-content: center; align-items: center; }
         .modal.active { display: flex; }
         .modal-content { background: white; width: 90%; max-width: 400px; border-radius: 16px; padding: 20px; max-height: 90vh; overflow-y: auto; }
         .input-group { margin-bottom: 16px; }
         .input-group label { display: block; font-size: 14px; margin-bottom: 8px; color: var(--text-light); }
-        .input-group input, .input-group select { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; outline: none; background: #fafafa;}
+        .input-group input, .input-group select, .input-group textarea { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; outline: none; background: #fafafa;}
+        .input-group textarea { resize: vertical; height: 120px; font-family: monospace; font-size: 12px; }
         
         .dynamic-area { display: none; padding: 12px; background: #fdfaf6; border-radius: 8px; margin-bottom: 16px; border: 1px solid var(--border);}
         .dynamic-area.active { display: block; }
@@ -138,7 +139,7 @@
         .btn-save { background: var(--primary); color: white; }
         .btn-danger { background: #fee2e2; color: var(--danger); margin-top: 12px; width: 100%; display: none;}
 
-        /* 作者信息卡片 */
+        /* 作者信息与备份卡片 */
         .author-info {
             margin-top: 30px; padding: 16px; background: linear-gradient(135deg, #fffcf8, #fdf5ea);
             border-radius: 16px; border: 1px solid var(--border); text-align: center;
@@ -148,7 +149,7 @@
         .author-title::before, .author-title::after { content: ''; width: 20px; height: 1px; background: var(--border); }
         .author-name { font-size: 18px; font-weight: bold; margin-bottom: 4px; color: var(--text); }
         .author-server { font-size: 12px; color: var(--text-light); margin-bottom: 16px; }
-        .id-boxes { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; }
+        .id-boxes { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin-bottom: 16px;}
         .id-item {
             background: white; padding: 8px 12px; border-radius: 8px; font-size: 13px; color: var(--text);
             border: 1px solid var(--border); cursor: pointer; display: flex; align-items: center; gap: 6px;
@@ -156,6 +157,11 @@
         }
         .id-item:active { background: #f0e6d2; transform: scale(0.98); }
         .copy-icon { font-size: 12px; color: var(--primary); }
+
+        /* 备份功能区 */
+        .backup-area { border-top: 1px dashed var(--border); padding-top: 16px; display: flex; gap: 10px; justify-content: center;}
+        .btn-backup { background: #fff; border: 1px solid var(--primary); color: var(--primary-dark); padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: bold; cursor: pointer;}
+        .btn-backup:active { background: #f5efe6; }
     </style>
 </head>
 <body>
@@ -174,7 +180,7 @@
         <div class="nav-item" onclick="switchTab('done')">已完成</div>
     </div>
 
-    <!-- 弹窗 -->
+    <!-- 任务弹窗 -->
     <div id="taskModal" class="modal">
         <div class="modal-content">
             <h3 id="modalTitle" style="margin-bottom: 20px; text-align: center;">添加新任务</h3>
@@ -247,16 +253,29 @@
         </div>
     </div>
 
+    <!-- 导入数据弹窗 -->
+    <div id="importModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 20px; text-align: center;">导入备份数据</h3>
+            <div class="input-group">
+                <label>请粘贴之前复制的备份代码：</label>
+                <textarea id="importText" placeholder="在此处长按粘贴..."></textarea>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-text btn-cancel" onclick="document.getElementById('importModal').classList.remove('active')">取消</button>
+                <button class="btn-text btn-save" onclick="confirmImport()">确认导入</button>
+            </div>
+        </div>
+    </div>
+
     <script>
-        // 数据加载 (版本号升为 v8 以确保刷新初始数据)
-        let tasks = JSON.parse(localStorage.getItem('gameTasks_v8')); 
+        // 数据加载 (版本号升为 v9)
+        let tasks = JSON.parse(localStorage.getItem('gameTasks_v9')); 
         let editingTaskId = null; 
         let collapsedGroups = JSON.parse(localStorage.getItem('gameCollapsedGroups')) || {};
 
-        // 初始数据示例
         if (!tasks) {
             tasks = [
-                // 修改：米游社每日签到，0点刷新
                 { id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0) },
                 { 
                     id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6),
@@ -272,13 +291,43 @@
                         { id: 202, name: '飞流星', current: 0, max: 3 }
                     ]
                 },
-                // 修改：洛米电视购-星锚，无分类，上限3，6点刷新
                 { id: 3, group: '', name: '洛米电视购-星锚', isParent: false, current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) }
             ];
             saveData();
         }
 
-        // --- 作者信息渲染 ---
+        // --- 数据备份与迁移 ---
+        function exportData() {
+            const dataStr = JSON.stringify(tasks);
+            copyText(dataStr, event.currentTarget);
+            alert('备份数据已复制！请保存好这段文本，或者发到你的微信/备忘录里。\n然后在 App 里点击“导入数据”粘贴即可。');
+        }
+
+        function openImportModal() {
+            document.getElementById('importModal').classList.add('active');
+            document.getElementById('importText').value = '';
+        }
+
+        function confirmImport() {
+            const val = document.getElementById('importText').value.trim();
+            if (!val) return alert('请先粘贴数据');
+            try {
+                const parsedData = JSON.parse(val);
+                if (Array.isArray(parsedData)) {
+                    tasks = parsedData;
+                    saveData();
+                    document.getElementById('importModal').classList.remove('active');
+                    render();
+                    alert('导入成功！');
+                } else {
+                    alert('数据格式不正确，请确认是完整的备份代码。');
+                }
+            } catch (e) {
+                alert('数据解析失败，请确认代码没有复制漏掉。');
+            }
+        }
+
+        // --- 作者与备份信息渲染 ---
         function renderAuthorInfo() {
             const authorHtml = `
                 <div class="author-info">
@@ -293,13 +342,17 @@
                             星空码: 69D6CURA <span class="copy-icon">📋</span>
                         </div>
                     </div>
+                    <!-- 新增的备份功能区 -->
+                    <div class="backup-area">
+                        <button class="btn-backup" onclick="exportData()">📤 导出备份</button>
+                        <button class="btn-backup" onclick="openImportModal()">📥 导入数据</button>
+                    </div>
                 </div>
             `;
             document.getElementById('page-todo').innerHTML += authorHtml;
             document.getElementById('page-done').innerHTML += authorHtml;
         }
 
-        // 一键复制功能
         function copyText(text, element) {
             if (navigator.clipboard && window.isSecureContext) {
                 navigator.clipboard.writeText(text).then(() => showCopySuccess(element));
@@ -310,14 +363,15 @@
                 document.body.appendChild(textArea);
                 textArea.focus(); textArea.select();
                 try { document.execCommand('copy'); showCopySuccess(element); } 
-                catch (err) { alert('复制失败，请长按手动复制'); }
+                catch (err) { console.error('复制失败'); }
                 document.body.removeChild(textArea);
             }
         }
 
         function showCopySuccess(element) {
+            if(!element) return;
             let originalText = element.innerHTML;
-            element.innerHTML = '复制成功！✓';
+            element.innerHTML = '已复制 ✓';
             element.style.color = 'var(--success)';
             element.style.borderColor = 'var(--success)';
             setTimeout(() => {
@@ -367,7 +421,6 @@
             return task.current >= task.max;
         }
 
-        // --- 核心渲染逻辑 ---
         function render() {
             const todoContainer = document.getElementById('page-todo');
             const doneContainer = document.getElementById('page-done');
@@ -440,7 +493,6 @@
                                     <div class="count-display">${st.current}/${st.max}</div>
                                     <button class="btn-circle plus" onclick="changeCount(${task.id}, ${st.id}, 1)">+</button>
                                 ` : `
-                                    <!-- 已完成状态也加上了减号，防止误触 -->
                                     <button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">-</button>
                                     <span class="done-text" style="margin-left:8px;">✓ 已完成</span>
                                 `}
@@ -472,7 +524,6 @@
                                 <div class="count-display">${task.current}</div>
                                 <button class="btn-circle plus" onclick="changeCount(${task.id}, null, 1)">+</button>
                             ` : `
-                                <!-- 已完成状态也加上了减号，防止误触 -->
                                 <button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">-</button>
                                 <span class="done-text" style="margin-left:8px;">已完成 ✓</span>
                             `}
@@ -494,7 +545,6 @@
             datalist.innerHTML = groups.map(g => `<option value="${g}">`).join('');
         }
 
-        // --- 交互逻辑 ---
         function changeCount(taskId, subId, delta) {
             const task = tasks.find(t => t.id === taskId);
             if (!task) return;
@@ -511,7 +561,6 @@
                 if (task.current < 0) task.current = 0;
                 if (task.current > task.max) task.current = task.max;
             }
-            // 保存并重新渲染，此时如果减了次数，任务就会自动跑回未完成列表
             saveData(); render();
         }
 
@@ -523,7 +572,6 @@
             checkResets();
         }
 
-        // --- 弹窗逻辑 ---
         function handleResetTypeChange() {
             const type = document.getElementById('inputResetType').value;
             document.getElementById('area-time').classList.remove('active');
@@ -671,7 +719,7 @@
             saveData(); closeModal(); render();
         }
 
-        function saveData() { localStorage.setItem('gameTasks_v8', JSON.stringify(tasks)); }
+        function saveData() { localStorage.setItem('gameTasks_v9', JSON.stringify(tasks)); }
 
         checkResets(); render(); setInterval(checkResets, 60000);
     </script>
