@@ -27,22 +27,34 @@
             background: var(--card-bg); padding: 12px 16px; text-align: center;
             font-weight: bold; font-size: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
             position: sticky; top: 0; z-index: 10; color: var(--primary-dark);
-            display: flex; justify-content: space-between; align-items: center;
+            display: flex; justify-content: center; align-items: center; gap: 8px;
         }
-        .header-title { flex: 1; text-align: left; padding-left: 10px; }
-        
-        .global-controls { display: flex; gap: 8px; }
-        .global-lock-btn {
-            background: #fff; border: 1px solid var(--border); color: var(--text-light);
-            padding: 6px 10px; border-radius: 20px; font-size: 12px; font-weight: bold;
-            cursor: pointer; display: flex; align-items: center; gap: 4px;
-            transition: all 0.2s;
-        }
-        .global-lock-btn.locked { background: #fef2f2; border-color: var(--danger); color: var(--danger); }
-
         .page { display: none; padding: 16px; }
         .page.active { display: block; }
         
+        /* 独立置顶分区 */
+        .pinned-section {
+            background: #fffdf9;
+            border: 2px dashed #eaddc5;
+            border-radius: 16px;
+            padding: 12px;
+            margin-bottom: 20px;
+        }
+        .section-title { font-size: 13px; color: var(--primary); font-weight: bold; margin-bottom: 12px; text-align: center; }
+        
+        /* 全局分类锁 */
+        .global-lock-bar {
+            display: flex; justify-content: center; align-items: center;
+            margin-bottom: 16px;
+        }
+        .btn-global-lock {
+            background: #fff; border: 1px solid var(--border); color: var(--text-light);
+            padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: bold;
+            cursor: pointer; display: flex; align-items: center; gap: 6px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+        .btn-global-lock.locked { color: var(--danger); border-color: var(--danger); background: #fef2f2; }
+
         .group-container { margin-bottom: 12px; }
         .group-header {
             display: flex; justify-content: space-between; align-items: center;
@@ -210,10 +222,7 @@
 <body>
 
     <div class="header">
-        <div class="header-title">🌱 星布谷地助手</div>
-        <div class="global-controls">
-            <button class="global-lock-btn" id="globalSortLockBtn" onclick="toggleGlobalSortLock()">🔓 分类排序</button>
-        </div>
+        🌱 星布谷地日常助手
     </div>
     
     <div id="page-todo" class="page active"></div>
@@ -345,7 +354,6 @@
     <script>
         const STORAGE_KEY = 'PetitPlanetTasks_Final'; 
         let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY));
-        // 默认分类排序：友邻、采集、冬日日常、未分类
         let groupOrder = JSON.parse(localStorage.getItem('PetitPlanetGroupOrder')) || ['友邻', '采集', '冬季日常', '无分类'];
         
         let isGlobalSortLocked = JSON.parse(localStorage.getItem('PetitPlanetGlobalLock')) || false;
@@ -353,20 +361,20 @@
         
         if (!tasks) {
             tasks = [
+                // 置顶区
                 { id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true, stayInTodo: true },
+                { id: 13, group: '友邻', name: '每周聚会', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6), isPinned: true, stayInTodo: true },
                 { id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'add', targetName: '星锚数量', isPinned: true },
                 { id: 5, group: '洛米电视购', name: '星海旅行', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'sub', targetName: '星锚数量', isPinned: true },
                 { id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true, isPinned: true, isAnchorCount: true }, 
                 { id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none', isPinned: true, stayInTodo: true },
-                { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remark: '每日一次' },
                 
+                // 普通区
+                { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remark: '每日一次' },
                 { id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 101, name: '聊天', current: 0, max: 1 }, { id: 102, name: '送礼', current: 0, max: 1 } ] },
-                { id: 13, group: '友邻', name: '每周聚会', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6) },
-
                 { id: 2, group: '采集', name: '流星', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 201, name: '漂流星', current: 0, max: 1 }, { id: 202, name: '飞流星', current: 0, max: 3 } ] },
                 { id: 8, group: '采集', name: '矿石', isParent: false, current: 0, max: 10, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 { id: 9, group: '采集', name: '土包', isParent: false, current: 0, max: 4, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
-                
                 { id: 10, group: '冬季日常', name: '雪堆', isParent: false, current: 0, max: 5, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 { id: 11, group: '冬季日常', name: '推雪人', isParent: false, current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) }
             ];
@@ -379,6 +387,14 @@
             if (!miyoushe) { tasks.push({ id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true, stayInTodo: true }); changed = true; } 
             else { miyoushe.isFixed = true; miyoushe.group = ''; miyoushe.isPinned = true; miyoushe.stayInTodo = true; }
             
+            let party = tasks.find(t => t.name === '每周聚会');
+            if (!party) {
+                tasks.push({ id: 13, group: '友邻', name: '每周聚会', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6), isPinned: true, stayInTodo: true });
+                changed = true;
+            } else {
+                party.isPinned = true; party.stayInTodo = true;
+            }
+
             let buy = tasks.find(t => t.name === '购买星锚');
             if (!buy) { tasks.push({ id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'add', targetName: '星锚数量', isPinned: true }); changed = true; } else { buy.isFixed = true; buy.stayInTodo = true; buy.syncAction = 'add'; buy.targetName = '星锚数量'; buy.isPinned = true; }
             let travel = tasks.find(t => t.name === '星海旅行');
@@ -397,12 +413,6 @@
             
             let yunguo = tasks.find(t => t.name === '云果');
             if (yunguo) yunguo.group = '友邻';
-
-            let party = tasks.find(t => t.name === '每周聚会');
-            if (!party) {
-                tasks.push({ id: 13, group: '友邻', name: '每周聚会', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6) });
-                changed = true;
-            }
 
             tasks.forEach(t => {
                 if (t.remark === undefined) { t.remark = ''; changed = true; }
@@ -427,10 +437,10 @@
             const btn = document.getElementById('globalSortLockBtn');
             if (isGlobalSortLocked) {
                 btn.classList.add('locked');
-                btn.innerHTML = '🔒 分类排序';
+                btn.innerHTML = '🔒 分类排序已锁';
             } else {
                 btn.classList.remove('locked');
-                btn.innerHTML = '🔓 分类排序';
+                btn.innerHTML = '🔓 分类全局排序';
             }
         }
 
@@ -446,6 +456,7 @@
         function initSortable() {
             const todoContainer = document.getElementById('page-todo');
             
+            // 1. 全局分类拖拽
             if(todoContainer.sortableGroupInstance) todoContainer.sortableGroupInstance.destroy();
             todoContainer.sortableGroupInstance = new Sortable(todoContainer, {
                 handle: '.drag-handle-group', 
@@ -465,6 +476,7 @@
                 }
             });
 
+            // 2. 主任务拖拽 (锁受分类控制)
             document.querySelectorAll('#page-todo .task-list').forEach(list => {
                 if (list.classList.contains('no-drag')) return; 
                 if(list.sortableTaskInstance) list.sortableTaskInstance.destroy();
@@ -496,6 +508,7 @@
                 });
             });
 
+            // 3. 子任务拖拽 (锁受分类控制)
             document.querySelectorAll('#page-todo .sub-task-list').forEach(list => {
                 if(list.sortableSubInstance) list.sortableSubInstance.destroy();
                 
@@ -643,35 +656,38 @@
                 groupedTasks[g].push(task);
             });
 
-            // 一、置顶区
-            let topHtml = '';
-            if (groupedTasks['无分类']) {
-                const miyousheTask = groupedTasks['无分类'].find(t => t.name === '米游社每日签到');
-                if (miyousheTask) topHtml += `<div class="group-container"><div class="task-list no-drag">${createCardHTML(miyousheTask)}</div></div>`;
+            // ================
+            // 一、独立置顶区
+            // ================
+            let pinnedTasks = tasks.filter(t => t.isPinned && !isTaskDone(t));
+            let pinnedHtml = `
+                <div class="pinned-section">
+                    <div class="section-title">⭐ 置顶日常</div>
+                    ${pinnedTasks.map(t => createCardHTML(t)).join('')}
+                </div>
+            `;
+            todoContainer.innerHTML += pinnedHtml;
 
-                if (groupedTasks['洛米电视购']) {
-                    const gName = '洛米电视购';
-                    const gTasks = groupedTasks[gName];
-                    const todoTasks = gTasks.filter(t => !isTaskDone(t) || t.stayInTodo);
-                    topHtml += `
-                        <div class="group-container">
-                            <div class="group-header"><div class="group-header-left" onclick="toggleGroup('${gName}')"><span>${gName}</span></div><div class="group-header-right"><span class="arrow" onclick="toggleGroup('${gName}')">▼</span></div></div>
-                            <div class="task-list no-drag ${collapsedGroups[gName] ? 'hidden' : ''}">
-                                ${todoTasks.map(t => createCardHTML(t)).join('')}
-                            </div>
-                        </div>
-                    `;
-                    delete groupedTasks['洛米电视购'];
-                }
+            // ================
+            // 二、全局分类排序按钮
+            // ================
+            todoContainer.innerHTML += `
+                <div class="global-lock-bar">
+                    <button class="btn-global-lock" id="globalSortLockBtn" onclick="toggleGlobalSortLock()">
+                        🔓 分类全局排序
+                    </button>
+                </div>
+            `;
+            updateGlobalLockUI();
 
-                const compostTask = groupedTasks['无分类'].find(t => t.name === '堆肥');
-                if (compostTask) topHtml += `<div class="group-container"><div class="task-list no-drag">${createCardHTML(compostTask)}</div></div>`;
-
-                groupedTasks['无分类'] = groupedTasks['无分类'].filter(t => t.name !== '米游社每日签到' && t.name !== '堆肥');
+            // ================
+            // 三、普通分类
+            // ================
+            // 过滤掉置顶任务
+            for (let g in groupedTasks) {
+                groupedTasks[g] = groupedTasks[g].filter(t => !t.isPinned);
             }
-            todoContainer.innerHTML += topHtml;
 
-            // 二、普通分类
             groupOrder = groupOrder.filter(g => groupedTasks[g] || g === '无分类');
             for (let g in groupedTasks) { if (!groupOrder.includes(g)) groupOrder.push(g); }
 
@@ -689,7 +705,7 @@
                         <div class="group-container sortable-group" data-group="${groupName}">
                             <div class="group-header">
                                 <div class="group-header-left" onclick="toggleGroup('${groupName}')">
-                                    ${!lockS ? '<span class="drag-handle-group">☰</span>' : '<span style="width:16px;"></span>'}
+                                    ${!isGlobalSortLocked ? '<span class="drag-handle-group">☰</span>' : '<span style="width:16px;"></span>'}
                                     <span>${displayName}</span>
                                 </div>
                                 <div class="group-header-right">
@@ -707,30 +723,30 @@
                 }
             });
 
-            // 三、已完成
-            for (let groupName in groupedTasks) {
-                const gTasks = groupedTasks[groupName];
-                const doneTasks = gTasks.filter(t => isTaskDone(t) && !t.stayInTodo);
-                if (doneTasks.length > 0) {
-                    doneContainer.innerHTML += `
-                        <div class="group-container">
-                            ${groupName !== '无分类' ? `<div class="group-header"><div class="group-header-left"><span>${groupName}</span></div></div>` : ''}
-                            <div class="task-list">${doneTasks.map(t => createCardHTML(t)).join('')}</div>
-                        </div>
-                    `;
-                }
+            // ================
+            // 四、已完成
+            // ================
+            // 找出未置顶的已完成任务
+            let allDoneTasks = tasks.filter(t => !t.isPinned && isTaskDone(t) && !t.stayInTodo);
+            let doneGrouped = {};
+            allDoneTasks.forEach(t => {
+                let g = t.group || '无分类';
+                if (!doneGrouped[g]) doneGrouped[g] = [];
+                doneGrouped[g].push(t);
+            });
+
+            for (let groupName in doneGrouped) {
+                doneContainer.innerHTML += `
+                    <div class="group-container">
+                        ${groupName !== '无分类' ? `<div class="group-header"><div class="group-header-left"><span>${groupName}</span></div></div>` : ''}
+                        <div class="task-list">${doneGrouped[groupName].map(t => createCardHTML(t)).join('')}</div>
+                    </div>
+                `;
             }
-            
-            const doneTopTasks = tasks.filter(t => (t.name === '米游社每日签到' || t.name === '堆肥') && isTaskDone(t) && !t.stayInTodo);
-            if (doneTopTasks.length > 0) doneContainer.innerHTML = `<div class="group-container"><div class="task-list">${doneTopTasks.map(t => createCardHTML(t)).join('')}</div></div>` + doneContainer.innerHTML;
-            
-            const doneLomiTasks = tasks.filter(t => t.group === '洛米电视购' && isTaskDone(t) && !t.stayInTodo);
-            if(doneLomiTasks.length > 0) doneContainer.innerHTML = `<div class="group-container"><div class="group-header"><div class="group-header-left"><span>洛米电视购</span></div></div><div class="task-list">${doneLomiTasks.map(t => createCardHTML(t)).join('')}</div></div>` + doneContainer.innerHTML;
 
             if (todoContainer.innerHTML === '') todoContainer.innerHTML = '<div style="text-align:center; color:#9ca3af; margin-top:40px;">太棒了！没有未完成的任务。</div>';
             if (doneContainer.innerHTML === '') doneContainer.innerHTML = '<div style="text-align:center; color:#9ca3af; margin-top:40px;">还没有完成的任务哦。</div>';
             
-            updateGlobalLockUI();
             updateGroupSuggestions(); 
             renderAuthorInfo(); 
             initSortable(); 
@@ -742,6 +758,7 @@
             const highlightClass = task.syncAction ? 'sync-highlight' : '';
             const gName = task.group || '无分类';
             const isGroupEditLocked = groupLocks[gName]?.edit;
+            const isPinnedTask = task.isPinned;
             
             let resetText = '';
             if (!task.isTimer && task.resetType !== 'none' && task.nextReset) {
@@ -755,7 +772,6 @@
                 }
             }
 
-            const isPinnedTask = task.isPinned;
             const canEdit = !isPinnedTask && !isGroupEditLocked;
             const editClick = canEdit ? `onclick="openModal(${task.id})"` : '';
             const nameClass = canEdit ? 'editable' : '';
@@ -767,7 +783,7 @@
                     return `
                         <div class="sub-task-row ${stDone?'done':''}" data-id="${st.id}">
                             <div class="sub-name ${canEdit ? 'editable' : ''}" ${editClick}>
-                                ${(!stDone && !groupLocks[gName]?.sort) ? '<span class="sub-drag-handle">☰</span>' : ''} ${st.name}
+                                ${(!stDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="sub-drag-handle">☰</span>' : ''} ${st.name}
                             </div>
                             <div class="controls">
                                 ${!stDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">-</button><div class="count-display">${st.current}/${st.max}</div><button class="btn-circle plus" onclick="changeCount(${task.id}, ${st.id}, 1)">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">-</button><span class="done-text" style="margin-left:8px;">✓ 已完成</span>`}
@@ -780,7 +796,7 @@
                     <div class="parent-card ${isDone?'done':''}" data-id="${task.id}">
                         <div class="parent-header">
                             <div class="parent-title ${nameClass}" ${editClick}>
-                                ${(!isDone && !groupLocks[gName]?.sort) ? '<span class="drag-handle">☰</span>' : ''} 📁 ${task.name}
+                                ${(!isDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="drag-handle">☰</span>' : ''} 📁 ${task.name}
                             </div>
                             <div style="display:flex; align-items:center; gap:4px;">
                                 ${!isDone ? `<div class="reset-info" style="margin-left:8px;">${resetText}</div>` : '<span class="done-text">全通 ✓</span>'}
@@ -809,7 +825,7 @@
                 return `
                     <div class="task-card timer-card ${isDone ? 'done' : ''}" data-id="${task.id}">
                         <div class="task-info" style="display:flex; align-items:center;">
-                            ${(!isDone && !groupLocks[gName]?.sort) ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
+                            ${(!isDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
                             <div style="flex:1;">
                                 <div class="task-name ${nameClass}">${task.name}</div>
                                 ${remarkHtml}
@@ -849,7 +865,7 @@
                 return `
                     <div class="task-card ${isDone ? 'done' : ''} ${highlightClass}" data-id="${task.id}">
                         <div class="task-info" style="display:flex; align-items:center;">
-                            ${(!isDone && !groupLocks[gName]?.sort) ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
+                            ${(!isDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
                             <div ${editClick} style="flex:1;">
                                 <div class="task-name ${nameClass}">${task.name}${syncTip}</div>
                                 ${remarkHtml}
@@ -928,21 +944,40 @@
         function changeCount(taskId, subId, delta) {
             const task = tasks.find(t => t.id === taskId);
             if (!task) return;
+            
             if (subId) {
                 let st = task.subTasks.find(s => s.id === subId);
                 if(st) { st.current += delta; if (st.current < 0) st.current = 0; if (st.current > st.max) st.current = st.max; }
             } else {
-                task.current += delta;
-                if (task.current < 0) task.current = 0;
-                if (task.current > task.max) task.current = task.max;
+                // 处理联动逻辑
                 if (task.syncAction && task.targetName) {
                     const targetTask = tasks.find(t => t.name === task.targetName);
                     if (targetTask) {
-                        if (task.syncAction === 'add') targetTask.current += delta; else if (task.syncAction === 'sub') targetTask.current -= delta;
-                        if (targetTask.current < 0) targetTask.current = 0;
-                        if (targetTask.current > targetTask.max) targetTask.current = targetTask.max;
+                        if (task.syncAction === 'add') {
+                            // 购买星锚：增加数量，但不能超上限
+                            let nextTarget = targetTask.current + delta;
+                            if (nextTarget < 0) nextTarget = 0;
+                            if (nextTarget > targetTask.max) nextTarget = targetTask.max;
+                            targetTask.current = nextTarget;
+                        } 
+                        else if (task.syncAction === 'sub') {
+                            // 星海旅行：消耗数量。如果没有星锚，拦截加法；如果是减法，则退还
+                            if (delta > 0) {
+                                if (targetTask.current <= 0) {
+                                    return alert('没有星锚了，无法旅行！');
+                                }
+                            }
+                            let nextTarget = targetTask.current - delta;
+                            if (nextTarget < 0) nextTarget = 0;
+                            if (nextTarget > targetTask.max) nextTarget = targetTask.max;
+                            targetTask.current = nextTarget;
+                        }
                     }
                 }
+
+                task.current += delta;
+                if (task.current < 0) task.current = 0;
+                if (task.current > task.max) task.current = task.max;
             }
             saveData(); render();
         }
