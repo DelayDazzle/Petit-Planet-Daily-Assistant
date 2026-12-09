@@ -42,7 +42,6 @@
         .group-header-left { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; overflow: hidden; }
         .group-header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
         
-        /* 锁的图标与拖拽手柄 */
         .icon-btn {
             font-size: 11px; cursor: pointer; color: #6b7280; 
             padding: 4px 6px; border-radius: 6px; transition: all 0.2s;
@@ -319,11 +318,11 @@
         
         if (!tasks) {
             tasks = [
-                { id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true },
+                { id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true, stayInTodo: true },
                 { id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'add', targetName: '星锚数量', isPinned: true },
                 { id: 5, group: '洛米电视购', name: '星海旅行', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'sub', targetName: '星锚数量', isPinned: true },
                 { id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true, isPinned: true }, 
-                { id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none', isPinned: true },
+                { id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none', isPinned: true, stayInTodo: true },
                 { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remark: '每日一次' },
                 { id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 101, name: '聊天', current: 0, max: 1 }, { id: 102, name: '送礼', current: 0, max: 1 } ] },
                 { id: 2, group: '采集', name: '流星', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 201, name: '漂流星', current: 0, max: 1 }, { id: 202, name: '飞流星', current: 0, max: 3 } ] },
@@ -338,8 +337,8 @@
         function patchData() {
             let changed = false;
             let miyoushe = tasks.find(t => t.name === '米游社每日签到');
-            if (!miyoushe) { tasks.push({ id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true }); changed = true; } 
-            else { miyoushe.isFixed = true; miyoushe.group = ''; miyoushe.isPinned = true; miyoushe.stayInTodo = true; } // 添加 stayInTodo: true
+            if (!miyoushe) { tasks.push({ id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true, stayInTodo: true }); changed = true; } 
+            else { miyoushe.isFixed = true; miyoushe.group = ''; miyoushe.isPinned = true; miyoushe.stayInTodo = true; }
             
             let buy = tasks.find(t => t.name === '购买星锚');
             if (!buy) { tasks.push({ id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'add', targetName: '星锚数量', isPinned: true }); changed = true; } else { buy.isFixed = true; buy.stayInTodo = true; buy.syncAction = 'add'; buy.targetName = '星锚数量'; buy.isPinned = true; }
@@ -349,8 +348,8 @@
             if (!anchor) { tasks.push({ id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true, isPinned: true }); changed = true; } else { anchor.isFixed = true; anchor.stayInTodo = true; anchor.isPinned = true; }
             
             let compost = tasks.find(t => t.name === '堆肥');
-            if (!compost) { tasks.push({ id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none', isPinned: true }); changed = true; } 
-            else { compost.isTimer = true; compost.group = ''; compost.resetType = 'none'; delete compost.hour; delete compost.nextReset; compost.isPinned = true; }
+            if (!compost) { tasks.push({ id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none', isPinned: true, stayInTodo: true }); changed = true; } 
+            else { compost.isTimer = true; compost.group = ''; compost.resetType = 'none'; delete compost.hour; delete compost.nextReset; compost.isPinned = true; compost.stayInTodo = true; }
             
             let wanxiang = tasks.find(t => t.name === '万象馆问答');
             if (!wanxiang) { tasks.push({ id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) }); changed = true; } else { wanxiang.group = ''; }
@@ -392,18 +391,21 @@
         function initSortable() {
             const todoContainer = document.getElementById('page-todo');
             
+            // 1. 分类拖拽
             if(todoContainer.sortableGroupInstance) todoContainer.sortableGroupInstance.destroy();
             todoContainer.sortableGroupInstance = new Sortable(todoContainer, {
                 handle: '.drag-handle-group', 
                 draggable: '.sortable-group',
                 animation: 150,
+                onMove: function(evt) {
+                    let draggedGroup = evt.dragged.getAttribute('data-group');
+                    let relatedGroup = evt.related ? evt.related.getAttribute('data-group') : null;
+                    // 自己不能拖，且别人不能越过自己
+                    if (groupLocks[draggedGroup] && groupLocks[draggedGroup].sort) return false;
+                    if (relatedGroup && groupLocks[relatedGroup] && groupLocks[relatedGroup].sort) return false;
+                    return true;
+                },
                 onEnd: function(evt) {
-                    let gName = evt.item.getAttribute('data-group');
-                    if (groupLocks[gName] && groupLocks[gName].sort) {
-                        alert('该分类的排序已被锁定，无法拖动');
-                        render(); return;
-                    }
-                    
                     let newGroupOrder = [];
                     document.querySelectorAll('#page-todo .sortable-group').forEach(el => {
                         let name = el.getAttribute('data-group');
@@ -416,20 +418,25 @@
                 }
             });
 
+            // 2. 主任务拖拽
             document.querySelectorAll('#page-todo .task-list').forEach(list => {
                 if (list.classList.contains('no-drag')) return; 
                 if(list.sortableTaskInstance) list.sortableTaskInstance.destroy();
                 list.sortableTaskInstance = new Sortable(list, {
                     handle: '.drag-handle', 
                     animation: 150,
+                    onMove: function(evt) {
+                        let draggedId = parseInt(evt.dragged.getAttribute('data-id'));
+                        let relatedId = evt.related ? parseInt(evt.related.getAttribute('data-id')) : null;
+                        let draggedTask = tasks.find(t => t.id === draggedId);
+                        let relatedTask = relatedId ? tasks.find(t => t.id === relatedId) : null;
+                        
+                        // 自己不能拖，且别人不能越过自己
+                        if (draggedTask && draggedTask.lockSort) return false;
+                        if (relatedTask && relatedTask.lockSort) return false;
+                        return true;
+                    },
                     onEnd: function(evt) {
-                        let taskId = parseInt(evt.item.getAttribute('data-id'));
-                        let task = tasks.find(t => t.id === taskId);
-                        if(task && task.lockSort) {
-                            alert('该任务的排序已被锁定，无法拖动');
-                            render(); return;
-                        }
-
                         let groupName = list.getAttribute('data-group') || '';
                         let newOrderIds = [];
                         list.querySelectorAll('.task-card, .parent-card').forEach(el => newOrderIds.push(parseInt(el.getAttribute('data-id'))));
@@ -450,19 +457,23 @@
                 });
             });
 
+            // 3. 子任务拖拽
             document.querySelectorAll('#page-todo .sub-task-list').forEach(list => {
                 if(list.sortableSubInstance) list.sortableSubInstance.destroy();
                 list.sortableSubInstance = new Sortable(list, {
                     handle: '.sub-drag-handle',
                     animation: 150,
+                    onMove: function(evt) {
+                        let parentId = parseInt(list.getAttribute('data-parent-id'));
+                        let parentTask = tasks.find(t => t.id === parentId);
+                        // 如果大任务的锁开了，这里也不能动
+                        if (parentTask && parentTask.lockSort) return false;
+                        return true;
+                    },
                     onEnd: function(evt) {
                         let taskId = parseInt(list.getAttribute('data-parent-id'));
                         let task = tasks.find(t => t.id === taskId);
                         if(!task) return;
-                        if(task.lockSort) {
-                            alert('该大任务的排序已被锁定，无法拖动子任务');
-                            render(); return;
-                        }
 
                         let newOrderIds = [];
                         list.querySelectorAll('.sub-task-row').forEach(el => newOrderIds.push(parseInt(el.getAttribute('data-id'))));
@@ -559,7 +570,6 @@
         }
 
         function isTaskDone(task) {
-            // 注意：去掉了这里的 stayInTodo 拦截，让它能正常计算出是否完成
             if (task.isTimer) return task.endTime > 0 && Date.now() >= task.endTime;
             if (task.isParent) { if (!task.subTasks || task.subTasks.length === 0) return false; return task.subTasks.every(st => st.current >= st.max); }
             return task.current >= task.max;
@@ -581,7 +591,6 @@
             let topHtml = '';
             if (groupedTasks['无分类']) {
                 const miyousheTask = groupedTasks['无分类'].find(t => t.name === '米游社每日签到');
-                // 去掉了 !isTaskDone 判断，永远显示
                 if (miyousheTask) {
                     topHtml += `<div class="group-container"><div class="task-list no-drag">${createCardHTML(miyousheTask)}</div></div>`;
                 }
@@ -589,7 +598,6 @@
                 if (groupedTasks['洛米电视购']) {
                     const gName = '洛米电视购';
                     const gTasks = groupedTasks[gName];
-                    // 洛米的内部保留 !isTaskDone 拦截，因为里面有特殊逻辑保证始终显示，但为防万一：加上 !isTaskDone(t) || t.stayInTodo
                     const todoTasks = gTasks.filter(t => !isTaskDone(t) || t.stayInTodo);
                     topHtml += `
                         <div class="group-container">
@@ -603,7 +611,6 @@
                 }
 
                 const compostTask = groupedTasks['无分类'].find(t => t.name === '堆肥');
-                // 同上，去掉了 !isTaskDone，保证堆肥完成后也依然在原地显示
                 if (compostTask) {
                     topHtml += `<div class="group-container"><div class="task-list no-drag">${createCardHTML(compostTask)}</div></div>`;
                 }
@@ -619,7 +626,6 @@
             groupOrder.forEach(groupName => {
                 const gTasks = groupedTasks[groupName];
                 if (!gTasks || gTasks.length === 0) return;
-                // 关键点：把 stayInTodo 的任务留在未完成列表中
                 const todoTasks = gTasks.filter(t => !isTaskDone(t) || t.stayInTodo);
                 
                 if (todoTasks.length > 0 || groupName === '无分类') {
@@ -701,7 +707,6 @@
 
             const renderLocks = () => {
                 if (isPinnedTask) return '';
-                // 即使完成了（留在原地的），也可以解锁或者调整排序
                 return `
                     <span class="icon-btn ${task.lockSort ? 'locked' : 'unlocked'}" onclick="toggleLock(${task.id}, 'sort', event)">${task.lockSort ? '🔒排序' : '🔓排序'}</span>
                     <span class="icon-btn ${task.lockEdit ? 'locked' : 'unlocked'}" onclick="toggleLock(${task.id}, 'edit', event)">${task.lockEdit ? '🔒编辑' : '🔓编辑'}</span>
