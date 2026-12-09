@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>星布谷地日常助手 v12</title>
     <script src="./Sortable.min.js"></script>
+    <link rel="manifest" href="./manifest.json" />
     <style>
         :root {
             --primary: #d4a373;
@@ -1120,6 +1121,11 @@
         function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
 
         checkResets(); render(); setInterval(checkResets, 60000);
+    </script>
+    <script>
+        if (typeof navigator.serviceWorker !== 'undefined') {
+            navigator.serviceWorker.register('./sw.js')
+        }
     </script>
 </body>
 </html>
