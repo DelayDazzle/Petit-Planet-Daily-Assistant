@@ -303,7 +303,7 @@
                 { id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'add', targetName: '星锚数量' },
                 { id: 5, group: '洛米电视购', name: '星海旅行', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'sub', targetName: '星锚数量' },
                 { id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true }, 
-                { id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none' }, // 堆肥不重置
+                { id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none' },
                 { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 { id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 101, name: '聊天', current: 0, max: 1 }, { id: 102, name: '送礼', current: 0, max: 1 } ] },
                 { id: 2, group: '采集', name: '流星', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 201, name: '漂流星', current: 0, max: 1 }, { id: 202, name: '飞流星', current: 0, max: 3 } ] },
@@ -327,18 +327,9 @@
             let anchor = tasks.find(t => t.name === '星锚数量');
             if (!anchor) { tasks.push({ id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true }); changed = true; } else { anchor.isFixed = true; anchor.stayInTodo = true; }
             
-            // 修复堆肥（强制改为不重置）
             let compost = tasks.find(t => t.name === '堆肥');
-            if (!compost) { 
-                tasks.push({ id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none' }); 
-                changed = true; 
-            } else { 
-                compost.isTimer = true; 
-                compost.group = ''; 
-                compost.resetType = 'none'; // 强制改为不重置
-                delete compost.hour;
-                delete compost.nextReset;
-            }
+            if (!compost) { tasks.push({ id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none' }); changed = true; } 
+            else { compost.isTimer = true; compost.group = ''; compost.resetType = 'none'; delete compost.hour; delete compost.nextReset; }
             
             let wanxiang = tasks.find(t => t.name === '万象馆问答');
             if (!wanxiang) { tasks.push({ id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) }); changed = true; } else { wanxiang.group = ''; }
@@ -351,39 +342,50 @@
         let editingTaskId = null; 
         let collapsedGroups = JSON.parse(localStorage.getItem('gameCollapsedGroups')) || {};
 
+        // --- 核心拖拽逻辑调整 ---
         function initSortable() {
             const todoContainer = document.getElementById('page-todo');
+            
+            // 1. 分类块拖拽 (分类和无分类之间可以互换)
             if(todoContainer.sortableGroupInstance) todoContainer.sortableGroupInstance.destroy();
             todoContainer.sortableGroupInstance = new Sortable(todoContainer, {
-                handle: '.drag-handle-group', animation: 150,
+                handle: '.drag-handle-group', 
+                draggable: '.sortable-group', // 只允许拖动带有 sortable-group 类的块（普通分类和无分类）
+                animation: 150,
                 onEnd: function() {
                     let newGroupOrder = [];
-                    document.querySelectorAll('#page-todo .group-container').forEach(el => {
+                    document.querySelectorAll('#page-todo .sortable-group').forEach(el => {
                         let gName = el.getAttribute('data-group');
-                        if (gName && gName !== '无分类' && gName !== '置顶区域') newGroupOrder.push(gName);
+                        if (gName) newGroupOrder.push(gName);
                     });
-                    groupOrder.forEach(g => { if(!newGroupOrder.includes(g)) newGroupOrder.push(g); });
+                    
+                    // 补全没在页面上的分类顺序
+                    groupOrder.forEach(g => { if(!newGroupOrder.includes(g) && g !== '置顶区域') newGroupOrder.push(g); });
+                    
                     groupOrder = newGroupOrder;
                     localStorage.setItem('PetitPlanetGroupOrder', JSON.stringify(groupOrder));
                     render();
                 }
             });
 
+            // 2. 任务卡片拖拽 (去掉了 group: 'shared'，实现了绝对隔离，只能在当前列表内上下拖动)
             document.querySelectorAll('#page-todo .task-list').forEach(list => {
                 if(list.sortableTaskInstance) list.sortableTaskInstance.destroy();
                 list.sortableTaskInstance = new Sortable(list, {
-                    handle: '.drag-handle', group: 'shared', animation: 150,
+                    handle: '.drag-handle', 
+                    // group: 'shared',  <-- 删除了这一行，禁止跨列表拖拽
+                    animation: 150,
                     onEnd: function(evt) {
-                        let targetGroup = evt.to.getAttribute('data-group') || '';
-                        let taskId = parseInt(evt.item.getAttribute('data-id'));
-                        let task = tasks.find(t => t.id === taskId);
-                        if(task && targetGroup !== '置顶区域') task.group = targetGroup === '无分类' ? '' : targetGroup;
-
+                        // 收集全局 DOM 里的任务 ID，重组 tasks 数组。
+                        // 因为限制了跨区，所以这里收集到的顺序完全是正确的。
                         let newOrderIds = [];
                         document.querySelectorAll('#page-todo .task-card, #page-todo .parent-card').forEach(el => {
                             newOrderIds.push(parseInt(el.getAttribute('data-id')));
                         });
+                        
+                        // 补全已完成等不在页面上的任务
                         tasks.forEach(t => { if(!newOrderIds.includes(t.id)) newOrderIds.push(t.id); });
+                        
                         let newTasks = [];
                         newOrderIds.forEach(id => { let found = tasks.find(t => t.id === id); if(found) newTasks.push(found); });
                         if(newTasks.length === tasks.length) { tasks = newTasks; saveData(); render(); }
@@ -490,11 +492,14 @@
                 groupedTasks[g].push(task);
             });
 
+            // ==========================================
+            // 一、渲染置顶区域 (带有 pinned-block 类，绝对不可拖拽)
+            // ==========================================
             let topHtml = '';
             if (groupedTasks['无分类']) {
                 const miyousheTask = groupedTasks['无分类'].find(t => t.name === '米游社每日签到');
                 if (miyousheTask && !isTaskDone(miyousheTask)) {
-                    topHtml += `<div class="group-container" data-group="置顶区域"><div class="task-list" data-group="置顶区域">${createCardHTML(miyousheTask)}</div></div>`;
+                    topHtml += `<div class="group-container pinned-block"><div class="task-list">${createCardHTML(miyousheTask)}</div></div>`;
                 }
 
                 if (groupedTasks['洛米电视购']) {
@@ -502,9 +507,9 @@
                     const gTasks = groupedTasks[gName];
                     const todoTasks = gTasks.filter(t => !isTaskDone(t));
                     topHtml += `
-                        <div class="group-container" data-group="${gName}">
+                        <div class="group-container pinned-block">
                             <div class="group-header"><div class="group-header-left" onclick="toggleGroup('${gName}')"><span>${gName}</span></div><div class="group-header-right"><span class="arrow" onclick="toggleGroup('${gName}')">▼</span></div></div>
-                            <div class="task-list ${collapsedGroups[gName] ? 'hidden' : ''}" data-group="${gName}">
+                            <div class="task-list ${collapsedGroups[gName] ? 'hidden' : ''}">
                                 ${todoTasks.length === 0 ? '<div style="font-size:12px; color:#aaa; text-align:center; padding:10px;">暂无任务</div>' : todoTasks.map(t => createCardHTML(t)).join('')}
                             </div>
                         </div>
@@ -514,36 +519,49 @@
 
                 const compostTask = groupedTasks['无分类'].find(t => t.name === '堆肥');
                 if (compostTask && !isTaskDone(compostTask)) {
-                    topHtml += `<div class="group-container" data-group="置顶区域"><div class="task-list" data-group="置顶区域">${createCardHTML(compostTask)}</div></div>`;
+                    topHtml += `<div class="group-container pinned-block"><div class="task-list">${createCardHTML(compostTask)}</div></div>`;
                 }
 
                 groupedTasks['无分类'] = groupedTasks['无分类'].filter(t => t.name !== '米游社每日签到' && t.name !== '堆肥');
             }
             todoContainer.innerHTML += topHtml;
 
+            // ==========================================
+            // 二、渲染普通分类与无分类 (带有 sortable-group 类，参与排序)
+            // ==========================================
             groupOrder = groupOrder.filter(g => groupedTasks[g] || g === '无分类');
             for (let g in groupedTasks) { if (!groupOrder.includes(g)) groupOrder.push(g); }
 
             groupOrder.forEach(groupName => {
                 const gTasks = groupedTasks[groupName];
                 if (!gTasks || gTasks.length === 0) return;
+                
+                // 这里的 todoTasks 包含万象馆等
                 const todoTasks = gTasks.filter(t => !isTaskDone(t));
+                
                 if (todoTasks.length > 0 || groupName === '无分类') {
                     todoContainer.innerHTML += `
-                        <div class="group-container" data-group="${groupName}">
+                        <div class="group-container sortable-group" data-group="${groupName}">
                             ${groupName !== '无分类' ? `
                             <div class="group-header">
                                 <div class="group-header-left" onclick="toggleGroup('${groupName}')"><span class="drag-handle-group">☰</span><span>${groupName}</span></div>
                                 <div class="group-header-right"><span class="add-btn-in-group" onclick="event.stopPropagation(); openModal(null, '${groupName}')">+ 任务</span><span class="arrow" onclick="toggleGroup('${groupName}')">▼</span></div>
-                            </div>` : ''}
+                            </div>` : `
+                            <div class="group-header" style="margin-top:16px;">
+                                <div class="group-header-left" onclick="toggleGroup('${groupName}')"><span class="drag-handle-group">☰</span><span>其他任务</span></div>
+                                <div class="group-header-right"><span class="arrow" onclick="toggleGroup('${groupName}')">▼</span></div>
+                            </div>`}
                             <div class="task-list ${collapsedGroups[groupName] && groupName !== '无分类' ? 'hidden' : ''}" data-group="${groupName}">
-                                ${todoTasks.length === 0 && groupName !== '无分类' ? '<div style="font-size:12px; color:#aaa; text-align:center; padding:10px;">暂无任务</div>' : todoTasks.map(t => createCardHTML(t)).join('')}
+                                ${todoTasks.length === 0 ? '<div style="font-size:12px; color:#aaa; text-align:center; padding:10px;">暂无任务</div>' : todoTasks.map(t => createCardHTML(t)).join('')}
                             </div>
                         </div>
                     `;
                 }
             });
 
+            // ==========================================
+            // 三、渲染已完成页面
+            // ==========================================
             for (let groupName in groupedTasks) {
                 const gTasks = groupedTasks[groupName];
                 const doneTasks = gTasks.filter(t => isTaskDone(t));
@@ -573,7 +591,6 @@
             const highlightClass = task.syncAction ? 'sync-highlight' : '';
             
             let resetText = '';
-            // 堆肥不显示重置提示，其他显示
             if (!task.isTimer && task.resetType !== 'none' && task.nextReset) {
                 let d = new Date(task.nextReset);
                 let timeStr = `${d.getHours().toString().padStart(2, '0')}:00`;
@@ -638,6 +655,8 @@
                 let syncTip = '';
                 if (task.syncAction === 'add') syncTip = `<span style="font-size:10px; color:var(--primary); margin-left:5px;">(联动数量+1)</span>`;
                 if (task.syncAction === 'sub') syncTip = `<span style="font-size:10px; color:var(--primary); margin-left:5px;">(联动数量-1)</span>`;
+                
+                // 置顶的米游社和洛米不显示拖拽手柄
                 const showHandle = !isDone && task.name !== '米游社每日签到' && task.group !== '洛米电视购';
 
                 return `
@@ -658,7 +677,7 @@
             }
         }
 
-        // --- 计时器功能完善 ---
+        // --- 计时器功能 ---
         let currentTimerTaskId = null;
 
         function openTimerModal(id) {
@@ -673,10 +692,7 @@
             const d = new Date(timestamp);
             const now = new Date();
             let dateStr = `${d.getMonth()+1}月${d.getDate()}日`;
-            // 跨年了就加上年份
-            if (d.getFullYear() !== now.getFullYear()) {
-                dateStr = `${d.getFullYear()}年${dateStr}`;
-            }
+            if (d.getFullYear() !== now.getFullYear()) dateStr = `${d.getFullYear()}年${dateStr}`;
             const hh = d.getHours().toString().padStart(2, '0');
             const mm = d.getMinutes().toString().padStart(2, '0');
             return `${dateStr} ${hh}:${mm}`;
@@ -685,42 +701,26 @@
         function updateTimerPreview() {
             const h = parseInt(document.getElementById('timerHour').value) || 0;
             const m = parseInt(document.getElementById('timerMin').value) || 0;
-            
-            if (h === 0 && m === 0) {
-                document.getElementById('timerPreview').innerText = '请设置有效时间';
-                return;
-            }
-
+            if (h === 0 && m === 0) { document.getElementById('timerPreview').innerText = '请设置有效时间'; return; }
             const ms = (h * 3600 + m * 60) * 1000;
-            const endTime = Date.now() + ms;
-            
-            document.getElementById('timerPreview').innerText = `预计 ${formatTimeWithDate(endTime)} 完成`;
+            document.getElementById('timerPreview').innerText = `预计 ${formatTimeWithDate(Date.now() + ms)} 完成`;
         }
 
         function startTimer() {
             if(!currentTimerTaskId) return;
             const h = parseInt(document.getElementById('timerHour').value) || 0;
             const m = parseInt(document.getElementById('timerMin').value) || 0;
-            
             if(h === 0 && m === 0) return alert('请输入有效的时间');
-
-            const ms = (h * 3600 + m * 60) * 1000;
             const task = tasks.find(t => t.id === currentTimerTaskId);
             if(task) {
-                task.endTime = Date.now() + ms;
-                saveData();
-                document.getElementById('timerModal').classList.remove('active');
-                render();
+                task.endTime = Date.now() + (h * 3600 + m * 60) * 1000;
+                saveData(); document.getElementById('timerModal').classList.remove('active'); render();
             }
         }
 
         function cancelTimer(id) {
             const task = tasks.find(t => t.id === id);
-            if(task && confirm('确定要取消计时吗？')) {
-                task.endTime = 0;
-                saveData();
-                render();
-            }
+            if(task && confirm('确定要取消计时吗？')) { task.endTime = 0; saveData(); render(); }
         }
 
         function updateTimerUI() {
@@ -733,20 +733,11 @@
                         const m = Math.floor((left % 3600000) / 60000);
                         const s = Math.floor((left % 60000) / 1000);
                         let timeStr = h > 0 ? `${h}小时${m}分${s}秒` : `${m}分${s}秒`;
-                        
-                        const endStr = formatTimeWithDate(task.endTime);
-
-                        timerTextEl.innerHTML = `
-                            <span style="color:#f59e0b; font-weight:bold;">⏳ 剩余: ${timeStr}</span>
-                            <div style="color:var(--text-light); font-size:12px; margin-top:2px;">预计 ${endStr} 完成</div>
-                        `;
-                    } else {
-                        render();
-                    }
+                        timerTextEl.innerHTML = `<span style="color:#f59e0b; font-weight:bold;">⏳ 剩余: ${timeStr}</span><div style="color:var(--text-light); font-size:12px; margin-top:2px;">预计 ${formatTimeWithDate(task.endTime)} 完成</div>`;
+                    } else { render(); }
                 }
             });
         }
-
         setInterval(updateTimerUI, 1000);
 
         function toggleGroup(groupName) {
@@ -764,7 +755,6 @@
         function changeCount(taskId, subId, delta) {
             const task = tasks.find(t => t.id === taskId);
             if (!task) return;
-            
             if (subId) {
                 let st = task.subTasks.find(s => s.id === subId);
                 if(st) { st.current += delta; if (st.current < 0) st.current = 0; if (st.current > st.max) st.current = st.max; }
@@ -772,12 +762,10 @@
                 task.current += delta;
                 if (task.current < 0) task.current = 0;
                 if (task.current > task.max) task.current = task.max;
-
                 if (task.syncAction && task.targetName) {
                     const targetTask = tasks.find(t => t.name === task.targetName);
                     if (targetTask) {
-                        if (task.syncAction === 'add') targetTask.current += delta; 
-                        else if (task.syncAction === 'sub') targetTask.current -= delta;
+                        if (task.syncAction === 'add') targetTask.current += delta; else if (task.syncAction === 'sub') targetTask.current -= delta;
                         if (targetTask.current < 0) targetTask.current = 0;
                         if (targetTask.current > targetTask.max) targetTask.current = targetTask.max;
                     }
@@ -815,11 +803,7 @@
             const container = document.getElementById('subTaskInputs');
             const div = document.createElement('div');
             div.className = 'sub-input-row';
-            div.innerHTML = `
-                <input type="text" placeholder="子任务名 (如:聊天)" value="${name}">
-                <input type="number" class="num" placeholder="上限" value="${max}" min="1">
-                <button class="btn-remove-sub" onclick="this.parentElement.remove()">删</button>
-            `;
+            div.innerHTML = `<input type="text" placeholder="子任务名 (如:聊天)" value="${name}"><input type="number" class="num" placeholder="上限" value="${max}" min="1"><button class="btn-remove-sub" onclick="this.parentElement.remove()">删</button>`;
             container.appendChild(div);
         }
 
@@ -848,7 +832,6 @@
                     document.getElementById('inputMax').value = task.max;
                     subInputs.innerHTML = '';
                 }
-                
                 if (task.resetType === 'daily' || task.resetType === 'weekly') document.getElementById('inputHour').value = task.hour ?? 6;
                 if (task.resetType === 'weekly') document.getElementById('inputWeekday').value = task.weekday ?? 6;
                 if (task.resetType === 'custom_days') document.getElementById('inputInterval').value = task.interval ?? 1;
@@ -876,7 +859,6 @@
             const name = document.getElementById('inputName').value.trim();
             const isParent = document.getElementById('hasSubTask').checked;
             const resetType = document.getElementById('inputResetType').value;
-            
             if (!name) return alert('请输入主任务名称');
             let taskData = { group, name, isParent, resetType };
 
@@ -926,7 +908,6 @@
             } else {
                 tasks.push({ id: Date.now(), current: 0, ...taskData });
             }
-
             saveData(); closeModal(); render();
             document.querySelector('.nav-item').click(); 
         }
