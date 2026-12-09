@@ -1,0 +1,12 @@
+{
+  "background_color": "#ffffff",
+  "dir": "ltr",
+  "display": "standalone",
+  "name": "星布谷地日常助手",
+  "orientation": "any",
+  "scope": "/",
+  "short_name": "星布谷地",
+  "start_url": "/",
+  "theme_color": "#ffffff",
+  "description": "星布谷地日常助手，用于记录每日任务和打卡"
+}
