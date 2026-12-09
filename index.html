@@ -80,6 +80,7 @@
         .task-name { font-size: 16px; font-weight: 500; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;}
         .task-name.editable::after { content: '✎'; font-size: 12px; color: #cbd5e1; }
         .task-progress { font-size: 13px; color: var(--text-light); }
+        .task-remark { font-size: 12px; color: #a8a29e; margin-top: 4px; line-height: 1.3; }
         .reset-info { font-size: 11px; color: #a8a29e; margin-top: 4px; }
         
         .parent-card {
@@ -133,7 +134,7 @@
         .input-group label { display: block; font-size: 14px; margin-bottom: 8px; color: var(--text-light); }
         .input-group input, .input-group select, .input-group textarea { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; outline: none; background: #fafafa;}
         .input-group input:disabled { background: #e5e7eb; color: #9ca3af; cursor: not-allowed; }
-        .input-group textarea { resize: vertical; height: 120px; font-family: monospace; font-size: 12px; }
+        .input-group textarea { resize: vertical; height: 80px; font-family: inherit; font-size: 14px; }
         
         .dynamic-area { display: none; padding: 12px; background: #fdfaf6; border-radius: 8px; margin-bottom: 16px; border: 1px solid var(--border);}
         .dynamic-area.active { display: block; }
@@ -213,6 +214,10 @@
             <div class="input-group">
                 <label>主任务名称</label>
                 <input type="text" id="inputName" placeholder="如：云果、流星">
+            </div>
+            <div class="input-group">
+                <label>备注内容 (选填)</label>
+                <textarea id="inputRemark" placeholder="如：NPC在二楼 / 需要带2个苹果..."></textarea>
             </div>
             <div class="checkbox-group">
                 <input type="checkbox" id="hasSubTask" onchange="toggleSubTaskMode()">
@@ -309,7 +314,7 @@
                 { id: 5, group: '洛米电视购', name: '星海旅行', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'sub', targetName: '星锚数量', isPinned: true },
                 { id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true, isPinned: true }, 
                 { id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none', isPinned: true },
-                { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
+                { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remark: '每日一次' },
                 { id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 101, name: '聊天', current: 0, max: 1 }, { id: 102, name: '送礼', current: 0, max: 1 } ] },
                 { id: 2, group: '采集', name: '流星', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 201, name: '漂流星', current: 0, max: 1 }, { id: 202, name: '飞流星', current: 0, max: 3 } ] },
                 { id: 8, group: '采集', name: '矿石', isParent: false, current: 0, max: 10, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
@@ -339,6 +344,12 @@
             if (!wanxiang) { tasks.push({ id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) }); changed = true; } else { wanxiang.group = ''; }
             let yunguo = tasks.find(t => t.name === '云果');
             if (yunguo) yunguo.group = '友邻';
+
+            // 确保所有任务都有 remark 字段
+            tasks.forEach(t => {
+                if (t.remark === undefined) { t.remark = ''; changed = true; }
+            });
+
             if (changed) saveData();
         }
         patchData();
@@ -346,11 +357,10 @@
         let editingTaskId = null; 
         let collapsedGroups = JSON.parse(localStorage.getItem('gameCollapsedGroups')) || {};
 
-        // --- 核心拖拽逻辑彻底隔离 ---
         function initSortable() {
             const todoContainer = document.getElementById('page-todo');
             
-            // 1. 分类拖拽 (只允许在普通分类块之间排序)
+            // 1. 分类拖拽 (只允许在普通分类块之间排序，无分类也是其中一员)
             if(todoContainer.sortableGroupInstance) todoContainer.sortableGroupInstance.destroy();
             todoContainer.sortableGroupInstance = new Sortable(todoContainer, {
                 handle: '.drag-handle-group', 
@@ -369,9 +379,9 @@
                 }
             });
 
-            // 2. 主任务拖拽 (只能在当前列表内部排序，绝对不能跨区)
+            // 2. 主任务拖拽 (只能在当前列表内部排序)
             document.querySelectorAll('#page-todo .task-list').forEach(list => {
-                if (list.classList.contains('no-drag')) return; // 置顶区不允许拖动
+                if (list.classList.contains('no-drag')) return; 
                 if(list.sortableTaskInstance) list.sortableTaskInstance.destroy();
                 list.sortableTaskInstance = new Sortable(list, {
                     handle: '.drag-handle', 
@@ -381,7 +391,6 @@
                         let newOrderIds = [];
                         list.querySelectorAll('.task-card, .parent-card').forEach(el => newOrderIds.push(parseInt(el.getAttribute('data-id'))));
                         
-                        // 在当前任务分类的数据池里重组
                         let groupTasks = tasks.filter(t => (t.group || '无分类') === groupName);
                         let otherTasks = tasks.filter(t => (t.group || '无分类') !== groupName);
                         
@@ -390,7 +399,6 @@
                             let found = groupTasks.find(t => t.id === id);
                             if(found) newGroupTasks.push(found);
                         });
-                        // 补齐隐藏的任务（例如已完成的）
                         groupTasks.forEach(t => { if(!newOrderIds.includes(t.id)) newGroupTasks.push(t); });
                         
                         tasks = [...otherTasks, ...newGroupTasks];
@@ -523,7 +531,7 @@
                 groupedTasks[g].push(task);
             });
 
-            // 一、置顶区渲染 (绝对隔离，不绑定拖拽类)
+            // 一、置顶区渲染 (绝对隔离)
             let topHtml = '';
             if (groupedTasks['无分类']) {
                 const miyousheTask = groupedTasks['无分类'].find(t => t.name === '米游社每日签到');
@@ -555,7 +563,7 @@
             }
             todoContainer.innerHTML += topHtml;
 
-            // 二、普通分类与无分类渲染 (允许拖拽)
+            // 二、普通分类与无分类渲染 (无分类现在和其他分类完全平级，可以相互拖拽)
             groupOrder = groupOrder.filter(g => groupedTasks[g] || g === '无分类');
             for (let g in groupedTasks) { if (!groupOrder.includes(g)) groupOrder.push(g); }
 
@@ -565,18 +573,14 @@
                 const todoTasks = gTasks.filter(t => !isTaskDone(t));
                 
                 if (todoTasks.length > 0 || groupName === '无分类') {
+                    const displayName = groupName === '无分类' ? '未分类任务' : groupName;
                     todoContainer.innerHTML += `
                         <div class="group-container sortable-group" data-group="${groupName}">
-                            ${groupName !== '无分类' ? `
                             <div class="group-header">
-                                <div class="group-header-left" onclick="toggleGroup('${groupName}')"><span class="drag-handle-group">☰</span><span>${groupName}</span></div>
+                                <div class="group-header-left" onclick="toggleGroup('${groupName}')"><span class="drag-handle-group">☰</span><span>${displayName}</span></div>
                                 <div class="group-header-right"><span class="add-btn-in-group" onclick="event.stopPropagation(); openModal(null, '${groupName}')">+ 任务</span><span class="arrow" onclick="toggleGroup('${groupName}')">▼</span></div>
-                            </div>` : `
-                            <div class="group-header" style="margin-top:16px;">
-                                <div class="group-header-left" onclick="toggleGroup('${groupName}')"><span class="drag-handle-group">☰</span><span>其他任务</span></div>
-                                <div class="group-header-right"><span class="arrow" onclick="toggleGroup('${groupName}')">▼</span></div>
-                            </div>`}
-                            <div class="task-list ${collapsedGroups[groupName] && groupName !== '无分类' ? 'hidden' : ''}" data-group="${groupName}">
+                            </div>
+                            <div class="task-list ${collapsedGroups[groupName] ? 'hidden' : ''}" data-group="${groupName}">
                                 ${todoTasks.length === 0 ? '<div style="font-size:12px; color:#aaa; text-align:center; padding:10px;">暂无任务</div>' : todoTasks.map(t => createCardHTML(t)).join('')}
                             </div>
                         </div>
@@ -625,10 +629,11 @@
                 }
             }
 
-            // 判断是否允许编辑 (如果用户明确说置顶不需要编辑，这里我们通过 isPinned 判断)
             const editable = !task.isPinned && !isDone;
             const editClick = editable ? `onclick="openModal(${task.id})"` : '';
             const nameClass = editable ? 'editable' : '';
+            // 备注信息
+            const remarkHtml = task.remark ? `<div class="task-remark">📌 ${task.remark}</div>` : '';
 
             if (task.isParent) {
                 let subTasksHtml = task.subTasks.map(st => {
@@ -653,6 +658,7 @@
                             </div>
                             ${!isDone ? `<div class="reset-info">${resetText}</div>` : '<span class="done-text">全通 ✓</span>'}
                         </div>
+                        ${remarkHtml}
                         <div class="sub-task-list" data-parent-id="${task.id}">
                             ${subTasksHtml}
                         </div>
@@ -678,6 +684,7 @@
                             <span style="width:12px;"></span>
                             <div style="flex:1;">
                                 <div class="task-name ${nameClass}">${task.name}</div>
+                                ${remarkHtml}
                                 <div id="timer-text-${task.id}" style="margin-top:4px;">${timerContent}</div>
                             </div>
                         </div>
@@ -698,6 +705,7 @@
                             ${showHandle ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
                             <div ${editClick} style="flex:1;">
                                 <div class="task-name ${nameClass}">${task.name}${syncTip}</div>
+                                ${remarkHtml}
                                 <div class="task-progress">进度：${task.current} / ${task.max}</div>
                                 ${!isDone ? `<div class="reset-info">${resetText}</div>` : ''}
                             </div>
@@ -829,14 +837,14 @@
             const subInputs = document.getElementById('subTaskInputs');
             const inputName = document.getElementById('inputName');
             const inputGroup = document.getElementById('inputGroup');
-            inputGroup.disabled = false; // 默认开启
+            const inputRemark = document.getElementById('inputRemark');
+            inputGroup.disabled = false; 
             
             if (id) {
                 editingTaskId = id;
                 document.getElementById('modalTitle').innerText = '编辑任务';
                 const task = tasks.find(t => t.id === id);
                 
-                // 如果任务在分类中，锁定分类输入框
                 if (task.group) {
                     inputGroup.value = task.group;
                     inputGroup.disabled = true;
@@ -846,6 +854,7 @@
 
                 btnDelete.style.display = task.isFixed ? 'none' : 'block';
                 inputName.value = task.name;
+                inputRemark.value = task.remark || '';
                 document.getElementById('inputResetType').value = task.resetType;
                 document.getElementById('hasSubTask').checked = task.isParent;
                 
@@ -866,6 +875,7 @@
                 btnDelete.style.display = 'none';
                 inputGroup.value = defaultGroup === '无分类' ? '' : defaultGroup;
                 inputName.value = '';
+                inputRemark.value = '';
                 document.getElementById('inputMax').value = '1';
                 document.getElementById('inputResetType').value = 'daily';
                 document.getElementById('hasSubTask').checked = false;
@@ -882,10 +892,24 @@
         function saveTask() {
             const group = document.getElementById('inputGroup').value.trim();
             const name = document.getElementById('inputName').value.trim();
+            const remark = document.getElementById('inputRemark').value.trim();
             const isParent = document.getElementById('hasSubTask').checked;
             const resetType = document.getElementById('inputResetType').value;
+            
             if (!name) return alert('请输入主任务名称');
-            let taskData = { group, name, isParent, resetType };
+
+            // --- 防重复检测 ---
+            const checkGroupName = group || '无分类';
+            const isDuplicate = tasks.some(t => 
+                t.id !== editingTaskId && 
+                (t.group || '无分类') === checkGroupName && 
+                t.name === name
+            );
+            if (isDuplicate) {
+                return alert(`在【${checkGroupName}】分类下，已经存在名为“${name}”的任务了，请勿重复添加！`);
+            }
+
+            let taskData = { group, name, remark, isParent, resetType };
 
             if (resetType === 'daily') {
                 let hour = parseInt(document.getElementById('inputHour').value) || 0;
@@ -906,6 +930,10 @@
                     let sName = row.querySelector('input[type="text"]').value.trim();
                     let sMax = parseInt(row.querySelector('input[type="number"]').value);
                     if (sName && sMax > 0) {
+                        // 子任务防重复检测
+                        if (subTasks.some(st => st.name === sName)) {
+                            return alert(`子任务中已经存在“${sName}”了，请勿重复！`);
+                        }
                         let oldSt = null;
                         if (editingTaskId) {
                             const oldTask = tasks.find(t => t.id === editingTaskId);
@@ -928,8 +956,7 @@
                     let current = !isParent ? Math.min(tasks[index].current || 0, taskData.max) : 0;
                     if (tasks[index].isParent !== isParent) current = 0;
                     let originalData = tasks[index];
-                    // 如果是锁定的分类（分类栏 disabled），保留原有的 group 属性
-                    if (originalData.group) taskData.group = originalData.group;
+                    if (originalData.group) taskData.group = originalData.group; // 锁定分类
                     tasks[index] = { ...originalData, ...taskData, current: current };
                 }
             } else {
