@@ -66,7 +66,7 @@
         .group-header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
         
         .icon-btn {
-            font-size: 11px; cursor: pointer; color: #6b7280; 
+            font-size: 13px; cursor: pointer; color: #6b7280; 
             padding: 4px 6px; border-radius: 6px; transition: all 0.2s;
             display: flex; align-items: center; gap: 2px;
             background: #fff; border: 1px solid #e5e7eb; font-weight: normal;
@@ -340,24 +340,15 @@
         
         if (!tasks) {
             tasks = [
-                // 置顶
                 { id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true, stayInTodo: true },
                 { id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, isPinned: true },
                 { id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none', isPinned: true, stayInTodo: true },
-                
-                // 普通区
                 { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remark: '每日一次' },
-                
-                // 友邻
-                { id: 13, group: '友邻', name: '每周聚会', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6), stayInTodo: true }, // 内部置顶且不消失
+                { id: 13, group: '友邻', name: '每周聚会', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6), stayInTodo: true },
                 { id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 101, name: '聊天', current: 0, max: 1 }, { id: 102, name: '送礼', current: 0, max: 1 } ] },
-                
-                // 采集
                 { id: 2, group: '采集', name: '流星', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 201, name: '漂流星', current: 0, max: 1 }, { id: 202, name: '飞流星', current: 0, max: 3 } ] },
                 { id: 8, group: '采集', name: '矿石', isParent: false, current: 0, max: 10, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 { id: 9, group: '采集', name: '土包', isParent: false, current: 0, max: 4, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
-                
-                // 冬日
                 { id: 10, group: '冬季日常', name: '雪堆', isParent: false, current: 0, max: 5, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 { id: 11, group: '冬季日常', name: '推雪人', isParent: false, current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) }
             ];
@@ -366,7 +357,6 @@
 
         function patchData() {
             let changed = false;
-            // 强制移除星海旅行和星锚数量
             let filteredTasks = tasks.filter(t => t.name !== '星海旅行' && t.name !== '星锚数量');
             if (filteredTasks.length !== tasks.length) { tasks = filteredTasks; changed = true; }
 
@@ -384,8 +374,8 @@
                 changed = true;
             } else {
                 party.group = '友邻';
-                party.stayInTodo = true; // 保证不会消失
-                delete party.isPinned; // 移除置顶标记，靠下面的代码放在友邻首位
+                party.stayInTodo = true; 
+                delete party.isPinned; 
             }
 
             let compost = tasks.find(t => t.name === '堆肥');
@@ -412,7 +402,7 @@
         function toggleGlobalSortLock() {
             isGlobalSortLocked = !isGlobalSortLocked;
             localStorage.setItem('PetitPlanetGlobalLock', JSON.stringify(isGlobalSortLocked));
-            render(); // 直接重新渲染，图标立刻隐藏或显示
+            render(); 
         }
 
         function toggleGroupLock(groupName, type, event) {
@@ -604,7 +594,7 @@
             });
 
             // 一、全局置顶区
-            let pinnedTasks = tasks.filter(t => t.isPinned && !isTaskDone(t));
+            let pinnedTasks = tasks.filter(t => t.isPinned);
             let pinnedHtml = `
                 <div class="pinned-section">
                     <div class="section-title">⭐ 置顶日常</div>
@@ -614,7 +604,7 @@
             todoContainer.innerHTML += pinnedHtml;
 
             // 二、全局分类排序锁
-            let lockIcon = isGlobalSortLocked ? '🔒' : '🔓';
+            let lockIcon = isGlobalSortLocked ? '🌰' : '☁️';
             todoContainer.innerHTML += `
                 <div class="global-lock-bar">
                     <button class="btn-global-lock ${isGlobalSortLocked ? 'locked' : ''}" onclick="toggleGlobalSortLock()">
@@ -635,7 +625,6 @@
                 const gTasks = groupedTasks[groupName];
                 if (!gTasks || gTasks.length === 0) return;
                 
-                // 友邻特殊处理：把“每周聚会”强制放第一个
                 if (groupName === '友邻') {
                     let partyTaskIndex = gTasks.findIndex(t => t.name === '每周聚会');
                     if (partyTaskIndex > -1) {
@@ -650,17 +639,19 @@
                     const displayName = groupName === '无分类' ? '未分类任务' : groupName;
                     const lockS = groupLocks[groupName]?.sort;
                     const lockE = groupLocks[groupName]?.edit;
+                    const sortIcon = lockS ? '🌰' : '☁️';
+                    const editIcon = lockE ? '🌰' : '☁️';
                     
                     todoContainer.innerHTML += `
                         <div class="group-container sortable-group" data-group="${groupName}">
                             <div class="group-header">
                                 <div class="group-header-left" onclick="toggleGroup('${groupName}')">
-                                    ${!isGlobalSortLocked ? '<span class="drag-handle-group">☰</span>' : '<span style="width:16px;"></span>'}
+                                    ${!isGlobalSortLocked ? '<span class="drag-handle-group">✥</span>' : '<span style="width:16px;"></span>'}
                                     <span>${displayName}</span>
                                 </div>
                                 <div class="group-header-right">
-                                    <span class="icon-btn ${lockS ? 'locked' : 'unlocked'}" onclick="toggleGroupLock('${groupName}', 'sort', event)">${lockS ? '🔒排序' : '🔓排序'}</span>
-                                    <span class="icon-btn ${lockE ? 'locked' : 'unlocked'}" onclick="toggleGroupLock('${groupName}', 'edit', event)">${lockE ? '🔒编辑' : '🔓编辑'}</span>
+                                    <span class="icon-btn ${lockS ? 'locked' : 'unlocked'}" onclick="toggleGroupLock('${groupName}', 'sort', event)">${sortIcon}排序</span>
+                                    <span class="icon-btn ${lockE ? 'locked' : 'unlocked'}" onclick="toggleGroupLock('${groupName}', 'edit', event)">${editIcon}编辑</span>
                                     ${!lockE ? `<span class="add-btn-in-group" onclick="event.stopPropagation(); openModal(null, '${groupName}')">+任务</span>` : ''}
                                     <span class="arrow" onclick="toggleGroup('${groupName}')">▼</span>
                                 </div>
@@ -673,7 +664,7 @@
                 }
             });
 
-            // 四、已完成 (排除 stayInTodo)
+            // 四、已完成
             let allDoneTasks = tasks.filter(t => !t.isPinned && isTaskDone(t) && !t.stayInTodo);
             let doneGrouped = {};
             allDoneTasks.forEach(t => {
@@ -730,10 +721,10 @@
                     return `
                         <div class="sub-task-row ${stDone?'done':''}" data-id="${st.id}">
                             <div class="sub-name ${canEdit ? 'editable' : ''}" ${editClick}>
-                                ${(!stDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="sub-drag-handle">☰</span>' : ''} ${st.name}
+                                ${(!stDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="sub-drag-handle">✥</span>' : ''} ${st.name}
                             </div>
                             <div class="controls">
-                                ${!stDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">-</button><div class="count-display">${st.current}/${st.max}</div><button class="btn-circle plus" onclick="changeCount(${task.id}, ${st.id}, 1)">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">-</button><span class="done-text" style="margin-left:8px;">✓ 已完成</span>`}
+                                ${!stDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">−</button><div class="count-display">${st.current}/${st.max}</div><button class="btn-circle plus" onclick="changeCount(${task.id}, ${st.id}, 1)">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">−</button><span class="done-text" style="margin-left:8px;">✓ 已完成</span>`}
                             </div>
                         </div>
                     `;
@@ -743,7 +734,7 @@
                     <div class="parent-card ${isDone?'done':''}" data-id="${task.id}">
                         <div class="parent-header">
                             <div class="parent-title ${nameClass}" ${editClick}>
-                                ${(!isDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="drag-handle">☰</span>' : ''} 📁 ${task.name}
+                                ${(!isDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="drag-handle">✥</span>' : ''} 📁 ${task.name}
                             </div>
                             <div style="display:flex; align-items:center; gap:4px;">
                                 ${!isDone ? `<div class="reset-info" style="margin-left:8px;">${resetText}</div>` : '<span class="done-text">全通 ✓</span>'}
@@ -766,13 +757,13 @@
                     actionBtn = `<button class="btn-circle" style="background:var(--danger); color:white; width:auto; padding:0 12px; border-radius:16px; font-size:12px;" onclick="cancelTimer(${task.id})">取消</button>`;
                 } else {
                     timerContent = `<div class="task-progress">点击设置堆肥时间</div>`;
-                    actionBtn = `<button class="btn-circle plus" onclick="openTimerModal(${task.id})" style="width:auto; padding:0 12px; border-radius:16px; font-size:14px;">⏱️ 计时</button>`;
+                    actionBtn = `<button class="btn-circle plus" onclick="openTimerModal(${task.id})" style="width:auto; padding:0 12px; border-radius:16px; font-size:14px;">⏳ 计时</button>`;
                 }
 
                 return `
                     <div class="task-card timer-card ${isDone ? 'done' : ''}" data-id="${task.id}">
                         <div class="task-info" style="display:flex; align-items:center;">
-                            ${(!isDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
+                            ${(!isDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="drag-handle">✥</span>' : '<span style="width:12px;"></span>'}
                             <div style="flex:1;">
                                 <div class="task-name ${nameClass}">${task.name}</div>
                                 ${remarkHtml}
@@ -787,12 +778,11 @@
             }
             else {
                 let syncTip = '';
-                if (task.syncAction === 'add') syncTip = `<span style="font-size:10px; color:var(--primary); margin-left:5px;">(联动数量+1)</span>`;
                 
                 return `
                     <div class="task-card ${isDone ? 'done' : ''} ${highlightClass}" data-id="${task.id}">
                         <div class="task-info" style="display:flex; align-items:center;">
-                            ${(!isDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
+                            ${(!isDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="drag-handle">✥</span>' : '<span style="width:12px;"></span>'}
                             <div ${editClick} style="flex:1;">
                                 <div class="task-name ${nameClass}">${task.name}${syncTip}</div>
                                 ${remarkHtml}
@@ -802,7 +792,7 @@
                         </div>
                         <div style="display:flex; align-items:center; gap:4px;">
                             <div class="controls" style="margin-left:4px;">
-                                ${!isDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">-</button><div class="count-display">${task.current}</div><button class="btn-circle plus" onclick="changeCount(${task.id}, null, 1)">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">-</button><span class="done-text" style="margin-left:8px;">已完成 ✓</span>`}
+                                ${!isDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">−</button><div class="count-display">${task.current}</div><button class="btn-circle plus" onclick="changeCount(${task.id}, null, 1)">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">−</button><span class="done-text" style="margin-left:8px;">已完成 ✓</span>`}
                             </div>
                         </div>
                     </div>
