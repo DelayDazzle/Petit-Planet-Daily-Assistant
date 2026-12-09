@@ -135,11 +135,6 @@
         }
         .btn-circle.plus { background: var(--primary); color: white; }
         .count-display { font-size: 16px; font-weight: bold; min-width: 24px; text-align: center; }
-        
-        .btn-fix {
-            background: #fff; border: 1px solid var(--primary); color: var(--primary-dark);
-            font-size: 12px; padding: 4px 8px; border-radius: 12px; cursor: pointer; font-weight: bold;
-        }
 
         .task-card.done { opacity: 0.6; background: #fafafa; border-color: #eee;}
         .task-card.done .task-name { text-decoration: line-through; color: var(--text-light); }
@@ -320,22 +315,6 @@
         </div>
     </div>
 
-    <!-- 修正星锚数量弹窗 -->
-    <div id="fixModal" class="modal">
-        <div class="modal-content">
-            <h3 style="margin-bottom: 10px; text-align: center;">✏️ 修正星锚数量</h3>
-            <div style="text-align:center; font-size:12px; color:var(--text-light); margin-bottom:20px;">仅修改当前总数，不影响每日打卡进度</div>
-            <div class="input-group">
-                <label>输入当前真实数量 (0 - 10)</label>
-                <input type="number" id="fixValue" min="0" max="10" value="0">
-            </div>
-            <div class="modal-actions">
-                <button class="btn-text btn-cancel" onclick="document.getElementById('fixModal').classList.remove('active')">取消</button>
-                <button class="btn-text btn-save" onclick="confirmFix()">确认修正</button>
-            </div>
-        </div>
-    </div>
-
     <!-- 导入数据弹窗 -->
     <div id="importModal" class="modal">
         <div class="modal-content">
@@ -361,20 +340,24 @@
         
         if (!tasks) {
             tasks = [
-                // 置顶区
+                // 置顶
                 { id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true, stayInTodo: true },
-                { id: 13, group: '友邻', name: '每周聚会', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6), isPinned: true, stayInTodo: true },
-                { id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'add', targetName: '星锚数量', isPinned: true },
-                { id: 5, group: '洛米电视购', name: '星海旅行', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'sub', targetName: '星锚数量', isPinned: true },
-                { id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true, isPinned: true, isAnchorCount: true }, 
+                { id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, isPinned: true },
                 { id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none', isPinned: true, stayInTodo: true },
                 
                 // 普通区
                 { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remark: '每日一次' },
+                
+                // 友邻
+                { id: 13, group: '友邻', name: '每周聚会', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6), stayInTodo: true }, // 内部置顶且不消失
                 { id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 101, name: '聊天', current: 0, max: 1 }, { id: 102, name: '送礼', current: 0, max: 1 } ] },
+                
+                // 采集
                 { id: 2, group: '采集', name: '流星', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 201, name: '漂流星', current: 0, max: 1 }, { id: 202, name: '飞流星', current: 0, max: 3 } ] },
                 { id: 8, group: '采集', name: '矿石', isParent: false, current: 0, max: 10, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 { id: 9, group: '采集', name: '土包', isParent: false, current: 0, max: 4, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
+                
+                // 冬日
                 { id: 10, group: '冬季日常', name: '雪堆', isParent: false, current: 0, max: 5, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 { id: 11, group: '冬季日常', name: '推雪人', isParent: false, current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) }
             ];
@@ -383,26 +366,27 @@
 
         function patchData() {
             let changed = false;
+            // 强制移除星海旅行和星锚数量
+            let filteredTasks = tasks.filter(t => t.name !== '星海旅行' && t.name !== '星锚数量');
+            if (filteredTasks.length !== tasks.length) { tasks = filteredTasks; changed = true; }
+
             let miyoushe = tasks.find(t => t.name === '米游社每日签到');
             if (!miyoushe) { tasks.push({ id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true, stayInTodo: true }); changed = true; } 
             else { miyoushe.isFixed = true; miyoushe.group = ''; miyoushe.isPinned = true; miyoushe.stayInTodo = true; }
             
+            let buy = tasks.find(t => t.name === '购买星锚');
+            if (!buy) { tasks.push({ id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, isPinned: true }); changed = true; } 
+            else { buy.isFixed = true; buy.stayInTodo = true; buy.isPinned = true; delete buy.syncAction; delete buy.targetName; }
+
             let party = tasks.find(t => t.name === '每周聚会');
             if (!party) {
-                tasks.push({ id: 13, group: '友邻', name: '每周聚会', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6), isPinned: true, stayInTodo: true });
+                tasks.push({ id: 13, group: '友邻', name: '每周聚会', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6), stayInTodo: true });
                 changed = true;
             } else {
-                party.isPinned = true; party.stayInTodo = true;
+                party.group = '友邻';
+                party.stayInTodo = true; // 保证不会消失
+                delete party.isPinned; // 移除置顶标记，靠下面的代码放在友邻首位
             }
-
-            let buy = tasks.find(t => t.name === '购买星锚');
-            if (!buy) { tasks.push({ id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'add', targetName: '星锚数量', isPinned: true }); changed = true; } else { buy.isFixed = true; buy.stayInTodo = true; buy.syncAction = 'add'; buy.targetName = '星锚数量'; buy.isPinned = true; }
-            let travel = tasks.find(t => t.name === '星海旅行');
-            if (!travel) { tasks.push({ id: 5, group: '洛米电视购', name: '星海旅行', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'sub', targetName: '星锚数量', isPinned: true }); changed = true; } else { travel.isFixed = true; travel.stayInTodo = true; travel.syncAction = 'sub'; travel.targetName = '星锚数量'; travel.isPinned = true; }
-            
-            let anchor = tasks.find(t => t.name === '星锚数量');
-            if (!anchor) { tasks.push({ id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true, isPinned: true, isAnchorCount: true }); changed = true; } 
-            else { anchor.isFixed = true; anchor.stayInTodo = true; anchor.isPinned = true; anchor.isAnchorCount = true; }
 
             let compost = tasks.find(t => t.name === '堆肥');
             if (!compost) { tasks.push({ id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none', isPinned: true, stayInTodo: true }); changed = true; } 
@@ -424,24 +408,11 @@
 
         let editingTaskId = null; 
         let collapsedGroups = JSON.parse(localStorage.getItem('gameCollapsedGroups')) || {};
-        let currentFixingTaskId = null;
 
         function toggleGlobalSortLock() {
             isGlobalSortLocked = !isGlobalSortLocked;
             localStorage.setItem('PetitPlanetGlobalLock', JSON.stringify(isGlobalSortLocked));
-            updateGlobalLockUI();
-            initSortable(); 
-        }
-
-        function updateGlobalLockUI() {
-            const btn = document.getElementById('globalSortLockBtn');
-            if (isGlobalSortLocked) {
-                btn.classList.add('locked');
-                btn.innerHTML = '🔒 分类排序已锁';
-            } else {
-                btn.classList.remove('locked');
-                btn.innerHTML = '🔓 分类全局排序';
-            }
+            render(); // 直接重新渲染，图标立刻隐藏或显示
         }
 
         function toggleGroupLock(groupName, type, event) {
@@ -456,7 +427,6 @@
         function initSortable() {
             const todoContainer = document.getElementById('page-todo');
             
-            // 1. 全局分类拖拽
             if(todoContainer.sortableGroupInstance) todoContainer.sortableGroupInstance.destroy();
             todoContainer.sortableGroupInstance = new Sortable(todoContainer, {
                 handle: '.drag-handle-group', 
@@ -476,7 +446,6 @@
                 }
             });
 
-            // 2. 主任务拖拽 (锁受分类控制)
             document.querySelectorAll('#page-todo .task-list').forEach(list => {
                 if (list.classList.contains('no-drag')) return; 
                 if(list.sortableTaskInstance) list.sortableTaskInstance.destroy();
@@ -508,7 +477,6 @@
                 });
             });
 
-            // 3. 子任务拖拽 (锁受分类控制)
             document.querySelectorAll('#page-todo .sub-task-list').forEach(list => {
                 if(list.sortableSubInstance) list.sortableSubInstance.destroy();
                 
@@ -536,26 +504,6 @@
                     }
                 });
             });
-        }
-
-        function openFixModal(taskId) {
-            currentFixingTaskId = taskId;
-            const task = tasks.find(t => t.id === taskId);
-            if(task) {
-                document.getElementById('fixValue').value = task.current;
-                document.getElementById('fixModal').classList.add('active');
-            }
-        }
-        function confirmFix() {
-            if(!currentFixingTaskId) return;
-            let val = parseInt(document.getElementById('fixValue').value);
-            if(isNaN(val) || val < 0 || val > 10) return alert('请输入 0-10 之间的数字');
-            const task = tasks.find(t => t.id === currentFixingTaskId);
-            if(task) {
-                task.current = val;
-                saveData(); render();
-                document.getElementById('fixModal').classList.remove('active');
-            }
         }
 
         function exportData() { copyText(JSON.stringify(tasks), event.currentTarget); alert('备份数据已复制！'); }
@@ -638,7 +586,6 @@
         }
 
         function isTaskDone(task) {
-            if (task.isAnchorCount) return false; 
             if (task.isTimer) return task.endTime > 0 && Date.now() >= task.endTime;
             if (task.isParent) { if (!task.subTasks || task.subTasks.length === 0) return false; return task.subTasks.every(st => st.current >= st.max); }
             return task.current >= task.max;
@@ -656,9 +603,7 @@
                 groupedTasks[g].push(task);
             });
 
-            // ================
-            // 一、独立置顶区
-            // ================
+            // 一、全局置顶区
             let pinnedTasks = tasks.filter(t => t.isPinned && !isTaskDone(t));
             let pinnedHtml = `
                 <div class="pinned-section">
@@ -668,22 +613,17 @@
             `;
             todoContainer.innerHTML += pinnedHtml;
 
-            // ================
-            // 二、全局分类排序按钮
-            // ================
+            // 二、全局分类排序锁
+            let lockIcon = isGlobalSortLocked ? '🔒' : '🔓';
             todoContainer.innerHTML += `
                 <div class="global-lock-bar">
-                    <button class="btn-global-lock" id="globalSortLockBtn" onclick="toggleGlobalSortLock()">
-                        🔓 分类全局排序
+                    <button class="btn-global-lock ${isGlobalSortLocked ? 'locked' : ''}" onclick="toggleGlobalSortLock()">
+                        ${lockIcon} 分类全局排序
                     </button>
                 </div>
             `;
-            updateGlobalLockUI();
 
-            // ================
             // 三、普通分类
-            // ================
-            // 过滤掉置顶任务
             for (let g in groupedTasks) {
                 groupedTasks[g] = groupedTasks[g].filter(t => !t.isPinned);
             }
@@ -694,6 +634,16 @@
             groupOrder.forEach(groupName => {
                 const gTasks = groupedTasks[groupName];
                 if (!gTasks || gTasks.length === 0) return;
+                
+                // 友邻特殊处理：把“每周聚会”强制放第一个
+                if (groupName === '友邻') {
+                    let partyTaskIndex = gTasks.findIndex(t => t.name === '每周聚会');
+                    if (partyTaskIndex > -1) {
+                        let partyTask = gTasks.splice(partyTaskIndex, 1)[0];
+                        gTasks.unshift(partyTask);
+                    }
+                }
+
                 const todoTasks = gTasks.filter(t => !isTaskDone(t) || t.stayInTodo);
                 
                 if (todoTasks.length > 0 || groupName === '无分类') {
@@ -723,10 +673,7 @@
                 }
             });
 
-            // ================
-            // 四、已完成
-            // ================
-            // 找出未置顶的已完成任务
+            // 四、已完成 (排除 stayInTodo)
             let allDoneTasks = tasks.filter(t => !t.isPinned && isTaskDone(t) && !t.stayInTodo);
             let doneGrouped = {};
             allDoneTasks.forEach(t => {
@@ -838,29 +785,9 @@
                     </div>
                 `;
             }
-            else if (task.isAnchorCount) {
-                return `
-                    <div class="task-card ${highlightClass}" data-id="${task.id}" style="border-color: var(--primary); background: #fffcf8;">
-                        <div class="task-info" style="display:flex; align-items:center;">
-                            <span style="width:12px;"></span>
-                            <div style="flex:1;">
-                                <div class="task-name" style="color:var(--primary-dark); font-weight:bold;">${task.name}</div>
-                                ${remarkHtml}
-                                <div class="task-progress">当前总数：<span style="font-size:20px; color:var(--primary-dark); font-weight:bold;">${task.current}</span> / ${task.max}</div>
-                            </div>
-                        </div>
-                        <div style="display:flex; align-items:center; gap:4px;">
-                            <div class="controls" style="margin-left:4px;">
-                                <button class="btn-fix" onclick="openFixModal(${task.id})">✏️ 修正</button>
-                            </div>
-                        </div>
-                    </div>
-                `;
-            }
             else {
                 let syncTip = '';
                 if (task.syncAction === 'add') syncTip = `<span style="font-size:10px; color:var(--primary); margin-left:5px;">(联动数量+1)</span>`;
-                if (task.syncAction === 'sub') syncTip = `<span style="font-size:10px; color:var(--primary); margin-left:5px;">(联动数量-1)</span>`;
                 
                 return `
                     <div class="task-card ${isDone ? 'done' : ''} ${highlightClass}" data-id="${task.id}">
@@ -944,37 +871,10 @@
         function changeCount(taskId, subId, delta) {
             const task = tasks.find(t => t.id === taskId);
             if (!task) return;
-            
             if (subId) {
                 let st = task.subTasks.find(s => s.id === subId);
                 if(st) { st.current += delta; if (st.current < 0) st.current = 0; if (st.current > st.max) st.current = st.max; }
             } else {
-                // 处理联动逻辑
-                if (task.syncAction && task.targetName) {
-                    const targetTask = tasks.find(t => t.name === task.targetName);
-                    if (targetTask) {
-                        if (task.syncAction === 'add') {
-                            // 购买星锚：增加数量，但不能超上限
-                            let nextTarget = targetTask.current + delta;
-                            if (nextTarget < 0) nextTarget = 0;
-                            if (nextTarget > targetTask.max) nextTarget = targetTask.max;
-                            targetTask.current = nextTarget;
-                        } 
-                        else if (task.syncAction === 'sub') {
-                            // 星海旅行：消耗数量。如果没有星锚，拦截加法；如果是减法，则退还
-                            if (delta > 0) {
-                                if (targetTask.current <= 0) {
-                                    return alert('没有星锚了，无法旅行！');
-                                }
-                            }
-                            let nextTarget = targetTask.current - delta;
-                            if (nextTarget < 0) nextTarget = 0;
-                            if (nextTarget > targetTask.max) nextTarget = targetTask.max;
-                            targetTask.current = nextTarget;
-                        }
-                    }
-                }
-
                 task.current += delta;
                 if (task.current < 0) task.current = 0;
                 if (task.current > task.max) task.current = task.max;
