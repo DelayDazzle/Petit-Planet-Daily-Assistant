@@ -40,7 +40,16 @@
             color: var(--primary-dark); user-select: none;
         }
         .group-header-left { display: flex; align-items: center; gap: 8px; cursor: pointer;}
-        .group-header-right { display: flex; align-items: center; gap: 12px; }
+        .group-header-right { display: flex; align-items: center; gap: 10px; }
+        
+        /* 锁的图标与拖拽手柄 */
+        .icon-btn {
+            font-size: 14px; cursor: pointer; color: #cbd5e1; 
+            padding: 2px 4px; border-radius: 4px; transition: all 0.2s;
+        }
+        .icon-btn:active { background: #e5e7eb; }
+        .icon-btn.locked { color: var(--danger); }
+        .icon-btn.unlocked { color: #9ca3af; }
         
         .drag-handle {
             color: #ccc; font-size: 18px; font-weight: bold;
@@ -78,7 +87,6 @@
         
         .task-info { flex: 1; cursor: pointer; padding-right: 10px;}
         .task-name { font-size: 16px; font-weight: 500; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;}
-        .task-name.editable::after { content: '✎'; font-size: 12px; color: #cbd5e1; }
         .task-progress { font-size: 13px; color: var(--text-light); }
         .task-remark { font-size: 12px; color: #a8a29e; margin-top: 4px; line-height: 1.3; }
         .reset-info { font-size: 11px; color: #a8a29e; margin-top: 4px; }
@@ -92,11 +100,9 @@
             border-bottom: 1px dashed var(--border); padding-bottom: 10px; margin-bottom: 10px;
         }
         .parent-title { font-size: 16px; font-weight: bold; display: flex; align-items: center; gap: 6px; cursor: pointer; color: var(--primary-dark);}
-        .parent-title.editable::after { content: '✎'; font-size: 12px; color: #cbd5e1; }
         .sub-task-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
         .sub-task-row.done .sub-name { text-decoration: line-through; color: var(--text-light); }
         .sub-name { font-size: 14px; font-weight: 500; cursor: pointer; flex: 1; display: flex; align-items: center; }
-        .sub-name.editable::after { content: '✎'; font-size: 10px; color: #cbd5e1; }
 
         .controls { display: flex; align-items: center; gap: 8px; }
         .btn-circle {
@@ -109,7 +115,6 @@
 
         .task-card.done { opacity: 0.6; background: #fafafa; border-color: #eee;}
         .task-card.done .task-name { text-decoration: line-through; color: var(--text-light); }
-        .task-card.done .task-name::after { content: ''; }
         .parent-card.done { opacity: 0.6; background: #fafafa; border-color: #eee; }
         .done-text { color: var(--success); font-weight: bold; font-size: 14px;}
 
@@ -306,6 +311,7 @@
         const STORAGE_KEY = 'PetitPlanetTasks_Final'; 
         let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY));
         let groupOrder = JSON.parse(localStorage.getItem('PetitPlanetGroupOrder')) || ['无分类', '日常', '友邻', '采集', '冬季日常'];
+        let groupLocks = JSON.parse(localStorage.getItem('PetitPlanetGroupLocks')) || {}; // 存储分类的锁定状态
         
         if (!tasks) {
             tasks = [
@@ -345,9 +351,10 @@
             let yunguo = tasks.find(t => t.name === '云果');
             if (yunguo) yunguo.group = '友邻';
 
-            // 确保所有任务都有 remark 字段
             tasks.forEach(t => {
                 if (t.remark === undefined) { t.remark = ''; changed = true; }
+                if (t.lockSort === undefined) { t.lockSort = false; changed = true; }
+                if (t.lockEdit === undefined) { t.lockEdit = false; changed = true; }
             });
 
             if (changed) saveData();
@@ -357,20 +364,46 @@
         let editingTaskId = null; 
         let collapsedGroups = JSON.parse(localStorage.getItem('gameCollapsedGroups')) || {};
 
+        // 切换锁定状态
+        function toggleLock(id, type, event) {
+            event.stopPropagation();
+            if (id === 'group') return; // 分类锁定单独处理
+            const task = tasks.find(t => t.id === id);
+            if (!task) return;
+            if (type === 'sort') task.lockSort = !task.lockSort;
+            if (type === 'edit') task.lockEdit = !task.lockEdit;
+            saveData(); render();
+        }
+
+        function toggleGroupLock(groupName, type, event) {
+            event.stopPropagation();
+            if (!groupLocks[groupName]) groupLocks[groupName] = { sort: false, edit: false };
+            if (type === 'sort') groupLocks[groupName].sort = !groupLocks[groupName].sort;
+            if (type === 'edit') groupLocks[groupName].edit = !groupLocks[groupName].edit;
+            localStorage.setItem('PetitPlanetGroupLocks', JSON.stringify(groupLocks));
+            render();
+        }
+
         function initSortable() {
             const todoContainer = document.getElementById('page-todo');
             
-            // 1. 分类拖拽 (只允许在普通分类块之间排序，无分类也是其中一员)
+            // 1. 分类拖拽
             if(todoContainer.sortableGroupInstance) todoContainer.sortableGroupInstance.destroy();
             todoContainer.sortableGroupInstance = new Sortable(todoContainer, {
                 handle: '.drag-handle-group', 
                 draggable: '.sortable-group',
                 animation: 150,
-                onEnd: function() {
+                onEnd: function(evt) {
+                    let gName = evt.item.getAttribute('data-group');
+                    if (groupLocks[gName] && groupLocks[gName].sort) {
+                        alert('该分类的排序已被锁定，无法拖动');
+                        render(); return;
+                    }
+                    
                     let newGroupOrder = [];
                     document.querySelectorAll('#page-todo .sortable-group').forEach(el => {
-                        let gName = el.getAttribute('data-group');
-                        if (gName) newGroupOrder.push(gName);
+                        let name = el.getAttribute('data-group');
+                        if (name) newGroupOrder.push(name);
                     });
                     groupOrder.forEach(g => { if(!newGroupOrder.includes(g) && g !== '置顶区域') newGroupOrder.push(g); });
                     groupOrder = newGroupOrder;
@@ -379,14 +412,21 @@
                 }
             });
 
-            // 2. 主任务拖拽 (只能在当前列表内部排序)
+            // 2. 主任务拖拽
             document.querySelectorAll('#page-todo .task-list').forEach(list => {
                 if (list.classList.contains('no-drag')) return; 
                 if(list.sortableTaskInstance) list.sortableTaskInstance.destroy();
                 list.sortableTaskInstance = new Sortable(list, {
                     handle: '.drag-handle', 
                     animation: 150,
-                    onEnd: function() {
+                    onEnd: function(evt) {
+                        let taskId = parseInt(evt.item.getAttribute('data-id'));
+                        let task = tasks.find(t => t.id === taskId);
+                        if(task && task.lockSort) {
+                            alert('该任务的排序已被锁定，无法拖动');
+                            render(); return;
+                        }
+
                         let groupName = list.getAttribute('data-group') || '';
                         let newOrderIds = [];
                         list.querySelectorAll('.task-card, .parent-card').forEach(el => newOrderIds.push(parseInt(el.getAttribute('data-id'))));
@@ -407,17 +447,21 @@
                 });
             });
 
-            // 3. 子任务拖拽 (只能在当前大任务内部排序)
+            // 3. 子任务拖拽
             document.querySelectorAll('#page-todo .sub-task-list').forEach(list => {
                 if(list.sortableSubInstance) list.sortableSubInstance.destroy();
                 list.sortableSubInstance = new Sortable(list, {
                     handle: '.sub-drag-handle',
                     animation: 150,
-                    onEnd: function() {
+                    onEnd: function(evt) {
                         let taskId = parseInt(list.getAttribute('data-parent-id'));
                         let task = tasks.find(t => t.id === taskId);
                         if(!task) return;
-                        
+                        if(task.lockSort) {
+                            alert('该大任务的排序已被锁定，无法拖动子任务');
+                            render(); return;
+                        }
+
                         let newOrderIds = [];
                         list.querySelectorAll('.sub-task-row').forEach(el => newOrderIds.push(parseInt(el.getAttribute('data-id'))));
                         
@@ -531,7 +575,7 @@
                 groupedTasks[g].push(task);
             });
 
-            // 一、置顶区渲染 (绝对隔离)
+            // 一、置顶区渲染 (绝对隔离，且无锁按钮)
             let topHtml = '';
             if (groupedTasks['无分类']) {
                 const miyousheTask = groupedTasks['无分类'].find(t => t.name === '米游社每日签到');
@@ -563,7 +607,7 @@
             }
             todoContainer.innerHTML += topHtml;
 
-            // 二、普通分类与无分类渲染 (无分类现在和其他分类完全平级，可以相互拖拽)
+            // 二、普通分类与无分类渲染 (无分类现在和其他分类完全平级)
             groupOrder = groupOrder.filter(g => groupedTasks[g] || g === '无分类');
             for (let g in groupedTasks) { if (!groupOrder.includes(g)) groupOrder.push(g); }
 
@@ -574,11 +618,22 @@
                 
                 if (todoTasks.length > 0 || groupName === '无分类') {
                     const displayName = groupName === '无分类' ? '未分类任务' : groupName;
+                    const lockS = groupLocks[groupName]?.sort;
+                    const lockE = groupLocks[groupName]?.edit;
+                    
                     todoContainer.innerHTML += `
                         <div class="group-container sortable-group" data-group="${groupName}">
                             <div class="group-header">
-                                <div class="group-header-left" onclick="toggleGroup('${groupName}')"><span class="drag-handle-group">☰</span><span>${displayName}</span></div>
-                                <div class="group-header-right"><span class="add-btn-in-group" onclick="event.stopPropagation(); openModal(null, '${groupName}')">+ 任务</span><span class="arrow" onclick="toggleGroup('${groupName}')">▼</span></div>
+                                <div class="group-header-left" onclick="toggleGroup('${groupName}')">
+                                    ${!lockS ? '<span class="drag-handle-group">☰</span>' : '<span style="width:16px;"></span>'}
+                                    <span>${displayName}</span>
+                                </div>
+                                <div class="group-header-right">
+                                    <span class="icon-btn ${lockS ? 'locked' : 'unlocked'}" onclick="toggleGroupLock('${groupName}', 'sort', event)">${lockS ? '🔒' : '↕️'}</span>
+                                    <span class="icon-btn ${lockE ? 'locked' : 'unlocked'}" onclick="toggleGroupLock('${groupName}', 'edit', event)">${lockE ? '🔐' : '✎'}</span>
+                                    ${!lockE ? `<span class="add-btn-in-group" onclick="event.stopPropagation(); openModal(null, '${groupName}')">+ 任务</span>` : ''}
+                                    <span class="arrow" onclick="toggleGroup('${groupName}')">▼</span>
+                                </div>
                             </div>
                             <div class="task-list ${collapsedGroups[groupName] ? 'hidden' : ''}" data-group="${groupName}">
                                 ${todoTasks.length === 0 ? '<div style="font-size:12px; color:#aaa; text-align:center; padding:10px;">暂无任务</div>' : todoTasks.map(t => createCardHTML(t)).join('')}
@@ -629,19 +684,31 @@
                 }
             }
 
-            const editable = !task.isPinned && !isDone;
-            const editClick = editable ? `onclick="openModal(${task.id})"` : '';
-            const nameClass = editable ? 'editable' : '';
-            // 备注信息
+            // 权限控制：置顶任务、已完成任务不能操作。具体功能由 lockSort / lockEdit 控制。
+            const isPinnedTask = task.isPinned;
+            const canEdit = !isPinnedTask && !isDone && !task.lockEdit;
+            const canSort = !isPinnedTask && !isDone && !task.lockSort;
+            
+            const editClick = canEdit ? `onclick="openModal(${task.id})"` : '';
+            const nameClass = canEdit ? 'editable' : '';
             const remarkHtml = task.remark ? `<div class="task-remark">📌 ${task.remark}</div>` : '';
+
+            // 渲染锁的图标 (置顶任务和已完成任务不显示锁)
+            const renderLocks = () => {
+                if (isPinnedTask || isDone) return '';
+                return `
+                    <span class="icon-btn ${task.lockSort ? 'locked' : 'unlocked'}" onclick="toggleLock(${task.id}, 'sort', event)">${task.lockSort ? '🔒' : '↕️'}</span>
+                    <span class="icon-btn ${task.lockEdit ? 'locked' : 'unlocked'}" onclick="toggleLock(${task.id}, 'edit', event)">${task.lockEdit ? '🔐' : '✎'}</span>
+                `;
+            };
 
             if (task.isParent) {
                 let subTasksHtml = task.subTasks.map(st => {
                     let stDone = st.current >= st.max;
                     return `
                         <div class="sub-task-row ${stDone?'done':''}" data-id="${st.id}">
-                            <div class="sub-name ${editable ? 'editable' : ''}" ${editClick}>
-                                ${(!stDone && editable) ? '<span class="sub-drag-handle">☰</span>' : ''} ${st.name}
+                            <div class="sub-name ${canEdit ? 'editable' : ''}" ${editClick}>
+                                ${(!stDone && canSort) ? '<span class="sub-drag-handle">☰</span>' : ''} ${st.name}
                             </div>
                             <div class="controls">
                                 ${!stDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">-</button><div class="count-display">${st.current}/${st.max}</div><button class="btn-circle plus" onclick="changeCount(${task.id}, ${st.id}, 1)">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">-</button><span class="done-text" style="margin-left:8px;">✓ 已完成</span>`}
@@ -654,9 +721,12 @@
                     <div class="parent-card ${isDone?'done':''}" data-id="${task.id}">
                         <div class="parent-header">
                             <div class="parent-title ${nameClass}" ${editClick}>
-                                ${(!isDone && editable) ? '<span class="drag-handle">☰</span>' : ''} 📁 ${task.name}
+                                ${(!isDone && canSort) ? '<span class="drag-handle">☰</span>' : ''} 📁 ${task.name}
                             </div>
-                            ${!isDone ? `<div class="reset-info">${resetText}</div>` : '<span class="done-text">全通 ✓</span>'}
+                            <div style="display:flex; align-items:center; gap:4px;">
+                                ${renderLocks()}
+                                ${!isDone ? `<div class="reset-info" style="margin-left:8px;">${resetText}</div>` : '<span class="done-text">全通 ✓</span>'}
+                            </div>
                         </div>
                         ${remarkHtml}
                         <div class="sub-task-list" data-parent-id="${task.id}">
@@ -681,14 +751,17 @@
                 return `
                     <div class="task-card timer-card ${isDone ? 'done' : ''}" data-id="${task.id}">
                         <div class="task-info" style="display:flex; align-items:center;">
-                            <span style="width:12px;"></span>
+                            ${(!isDone && canSort) ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
                             <div style="flex:1;">
                                 <div class="task-name ${nameClass}">${task.name}</div>
                                 ${remarkHtml}
                                 <div id="timer-text-${task.id}" style="margin-top:4px;">${timerContent}</div>
                             </div>
                         </div>
-                        <div class="controls">${actionBtn}</div>
+                        <div style="display:flex; align-items:center; gap:4px;">
+                            ${renderLocks()}
+                            <div class="controls" style="margin-left:4px;">${actionBtn}</div>
+                        </div>
                     </div>
                 `;
             }
@@ -697,12 +770,10 @@
                 if (task.syncAction === 'add') syncTip = `<span style="font-size:10px; color:var(--primary); margin-left:5px;">(联动数量+1)</span>`;
                 if (task.syncAction === 'sub') syncTip = `<span style="font-size:10px; color:var(--primary); margin-left:5px;">(联动数量-1)</span>`;
                 
-                const showHandle = !isDone && editable;
-
                 return `
                     <div class="task-card ${isDone ? 'done' : ''} ${highlightClass}" data-id="${task.id}">
                         <div class="task-info" style="display:flex; align-items:center;">
-                            ${showHandle ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
+                            ${canSort ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
                             <div ${editClick} style="flex:1;">
                                 <div class="task-name ${nameClass}">${task.name}${syncTip}</div>
                                 ${remarkHtml}
@@ -710,8 +781,11 @@
                                 ${!isDone ? `<div class="reset-info">${resetText}</div>` : ''}
                             </div>
                         </div>
-                        <div class="controls">
-                            ${!isDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">-</button><div class="count-display">${task.current}</div><button class="btn-circle plus" onclick="changeCount(${task.id}, null, 1)">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">-</button><span class="done-text" style="margin-left:8px;">已完成 ✓</span>`}
+                        <div style="display:flex; align-items:center; gap:4px;">
+                            ${renderLocks()}
+                            <div class="controls" style="margin-left:4px;">
+                                ${!isDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">-</button><div class="count-display">${task.current}</div><button class="btn-circle plus" onclick="changeCount(${task.id}, null, 1)">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">-</button><span class="done-text" style="margin-left:8px;">已完成 ✓</span>`}
+                            </div>
                         </div>
                     </div>
                 `;
@@ -898,7 +972,6 @@
             
             if (!name) return alert('请输入主任务名称');
 
-            // --- 防重复检测 ---
             const checkGroupName = group || '无分类';
             const isDuplicate = tasks.some(t => 
                 t.id !== editingTaskId && 
@@ -930,7 +1003,6 @@
                     let sName = row.querySelector('input[type="text"]').value.trim();
                     let sMax = parseInt(row.querySelector('input[type="number"]').value);
                     if (sName && sMax > 0) {
-                        // 子任务防重复检测
                         if (subTasks.some(st => st.name === sName)) {
                             return alert(`子任务中已经存在“${sName}”了，请勿重复！`);
                         }
@@ -956,7 +1028,7 @@
                     let current = !isParent ? Math.min(tasks[index].current || 0, taskData.max) : 0;
                     if (tasks[index].isParent !== isParent) current = 0;
                     let originalData = tasks[index];
-                    if (originalData.group) taskData.group = originalData.group; // 锁定分类
+                    if (originalData.group) taskData.group = originalData.group; 
                     tasks[index] = { ...originalData, ...taskData, current: current };
                 }
             } else {
