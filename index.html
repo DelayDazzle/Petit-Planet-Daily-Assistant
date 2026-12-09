@@ -328,37 +328,17 @@
         let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY));
         let groupOrder = JSON.parse(localStorage.getItem('PetitPlanetGroupOrder')) || ['无分类', '日常', '友邻', '采集', '冬季日常'];
         
+        // 如果是全新用户，先装载默认数据
         if (!tasks) {
             tasks = [
-                // 1. 无分类置顶1：米游社
                 { id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true },
-                
-                // 2. 洛米电视购 (这个分类排第二)
                 { id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'add', targetName: '星锚数量' },
                 { id: 5, group: '洛米电视购', name: '星海旅行', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'sub', targetName: '星锚数量' },
                 { id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true }, 
-                
-                // 3. 无分类置顶3：堆肥 (计时任务)
                 { id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
-
-                // 4. 其他无分类：万象馆
                 { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
-
-                // 5. 其他分类
-                { 
-                    id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6),
-                    subTasks: [
-                        { id: 101, name: '聊天', current: 0, max: 1 },
-                        { id: 102, name: '送礼', current: 0, max: 1 }
-                    ]
-                },
-                { 
-                    id: 2, group: '采集', name: '流星', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6),
-                    subTasks: [
-                        { id: 201, name: '漂流星', current: 0, max: 1 },
-                        { id: 202, name: '飞流星', current: 0, max: 3 }
-                    ]
-                },
+                { id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 101, name: '聊天', current: 0, max: 1 }, { id: 102, name: '送礼', current: 0, max: 1 } ] },
+                { id: 2, group: '采集', name: '流星', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 201, name: '漂流星', current: 0, max: 1 }, { id: 202, name: '飞流星', current: 0, max: 3 } ] },
                 { id: 8, group: '采集', name: '矿石', isParent: false, current: 0, max: 10, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 { id: 9, group: '采集', name: '土包', isParent: false, current: 0, max: 4, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 { id: 10, group: '冬季日常', name: '雪堆', isParent: false, current: 0, max: 5, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
@@ -367,9 +347,71 @@
             saveData();
         }
 
+        // 🩹 数据补丁：每次打开都会检查，确保新功能不丢失（特别是导入旧备份后）
+        function patchData() {
+            let changed = false;
+            
+            // 1. 修复米游社
+            let miyoushe = tasks.find(t => t.name === '米游社每日签到');
+            if (!miyoushe) {
+                tasks.push({ id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true });
+                changed = true;
+            } else {
+                miyoushe.isFixed = true; miyoushe.group = '';
+            }
+
+            // 2. 修复洛米电视购联动
+            let buy = tasks.find(t => t.name === '购买星锚');
+            if (!buy) {
+                tasks.push({ id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'add', targetName: '星锚数量' });
+                changed = true;
+            } else {
+                buy.isFixed = true; buy.stayInTodo = true; buy.syncAction = 'add'; buy.targetName = '星锚数量';
+            }
+            let travel = tasks.find(t => t.name === '星海旅行');
+            if (!travel) {
+                tasks.push({ id: 5, group: '洛米电视购', name: '星海旅行', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'sub', targetName: '星锚数量' });
+                changed = true;
+            } else {
+                travel.isFixed = true; travel.stayInTodo = true; travel.syncAction = 'sub'; travel.targetName = '星锚数量';
+            }
+            let anchor = tasks.find(t => t.name === '星锚数量');
+            if (!anchor) {
+                tasks.push({ id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true });
+                changed = true;
+            } else {
+                anchor.isFixed = true; anchor.stayInTodo = true;
+            }
+
+            // 3. 修复堆肥（重点）
+            let compost = tasks.find(t => t.name === '堆肥');
+            if (!compost) {
+                tasks.push({ id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) });
+                changed = true;
+            } else {
+                compost.isTimer = true; compost.group = '';
+            }
+
+            // 4. 修复万象馆问答
+            let wanxiang = tasks.find(t => t.name === '万象馆问答');
+            if (!wanxiang) {
+                tasks.push({ id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) });
+                changed = true;
+            } else {
+                wanxiang.group = '';
+            }
+
+            // 5. 确保云果在友邻
+            let yunguo = tasks.find(t => t.name === '云果');
+            if (yunguo) yunguo.group = '友邻';
+
+            if (changed) saveData();
+        }
+        patchData(); // 每次启动强制执行补丁
+
         let editingTaskId = null; 
         let collapsedGroups = JSON.parse(localStorage.getItem('gameCollapsedGroups')) || {};
-        let timerInterval = null; // 用于每秒刷新倒计时文字
+        let timerInterval = null; 
 
         // --- 拖拽排序初始化 ---
         function initSortable() {
@@ -454,10 +496,11 @@
                 const parsedData = JSON.parse(val);
                 if (Array.isArray(parsedData)) {
                     tasks = parsedData;
+                    patchData(); // 导入完旧数据后，马上打补丁！
                     saveData();
                     document.getElementById('importModal').classList.remove('active');
                     render();
-                    alert('导入成功！');
+                    alert('导入成功！缺失的新功能已自动补齐。');
                 } else {
                     alert('数据格式不正确，请确认是完整的备份代码。');
                 }
@@ -540,7 +583,7 @@
                     if (task.isParent) { task.subTasks.forEach(st => st.current = 0); } 
                     else { 
                         task.current = 0; 
-                        if(task.isTimer) task.endTime = 0; // 重置计时器
+                        if(task.isTimer) task.endTime = 0; 
                     }
                     hasChanged = true;
                     if (task.resetType === 'daily') {
@@ -558,7 +601,6 @@
         function isTaskDone(task) {
             if (task.stayInTodo) return false;
             if (task.isTimer) {
-                // 计时器判断：时间到了就算完成
                 return task.endTime > 0 && Date.now() >= task.endTime;
             }
             if (task.isParent) {
@@ -573,7 +615,6 @@
             const doneContainer = document.getElementById('page-done');
             todoContainer.innerHTML = ''; doneContainer.innerHTML = '';
 
-            // 按照任务的数据来分组
             const groupedTasks = {};
             tasks.forEach(task => {
                 let g = task.group || '无分类';
@@ -582,7 +623,7 @@
             });
 
             // ==========================================
-            // 一、渲染绝对置顶区域 (无分类里的特定任务)
+            // 一、渲染置顶区域 (米游社 -> 洛米 -> 堆肥)
             // ==========================================
             let topHtml = '';
             if (groupedTasks['无分类']) {
@@ -594,7 +635,7 @@
                     topHtml += `</div></div>`;
                 }
 
-                // 2. 洛米电视购放在这里（中间）
+                // 2. 洛米电视购
                 if (groupedTasks['洛米电视购']) {
                     const gName = '洛米电视购';
                     const gTasks = groupedTasks[gName];
@@ -602,7 +643,6 @@
                     topHtml += `
                         <div class="group-container" data-group="${gName}">
                             <div class="group-header">
-                                <!-- 洛米取消拖拽手柄 -->
                                 <div class="group-header-left" onclick="toggleGroup('${gName}')">
                                     <span>${gName}</span>
                                 </div>
@@ -615,7 +655,7 @@
                             </div>
                         </div>
                     `;
-                    delete groupedTasks['洛米电视购']; // 渲染完就删掉，防止下面重复
+                    delete groupedTasks['洛米电视购'];
                 }
 
                 // 3. 堆肥
@@ -626,7 +666,7 @@
                     topHtml += `</div></div>`;
                 }
 
-                // 从无分类中把置顶的移除，剩下的（比如万象馆）走普通分类渲染
+                // 过滤掉置顶的
                 groupedTasks['无分类'] = groupedTasks['无分类'].filter(t => 
                     t.name !== '米游社每日签到' && 
                     t.name !== '堆肥'
@@ -694,7 +734,7 @@
                 }
             }
             
-            // 补上置顶任务在已完成页的渲染
+            // 补上置顶任务的已完成渲染
             const doneTopTasks = tasks.filter(t => (t.name === '米游社每日签到' || t.name === '堆肥') && isTaskDone(t));
             if (doneTopTasks.length > 0) {
                  doneContainer.innerHTML = `
@@ -719,7 +759,7 @@
             updateGroupSuggestions();
             renderAuthorInfo();
             initSortable();
-            updateTimerUI(); // 启动倒计时文字刷新
+            updateTimerUI(); 
         }
 
         function createCardHTML(task) {
@@ -770,7 +810,6 @@
                     </div>
                 `;
             } 
-            // 【计时任务卡片 (堆肥)】
             else if (task.isTimer) {
                 let timerContent = '';
                 let actionBtn = '';
@@ -778,10 +817,8 @@
                 if (isDone) {
                     timerContent = `<div class="task-progress" style="color:var(--success); font-weight:bold;">✓ 已完成</div>`;
                 } else if (task.endTime > 0) {
-                    // 正在计时中
                     actionBtn = `<button class="btn-circle" style="background:var(--danger); color:white; width:auto; padding:0 12px; border-radius:16px; font-size:12px;" onclick="cancelTimer(${task.id})">取消</button>`;
                 } else {
-                    // 未开始
                     timerContent = `<div class="task-progress">点击设置堆肥时间</div>`;
                     actionBtn = `<button class="btn-circle plus" onclick="openTimerModal(${task.id})" style="width:auto; padding:0 12px; border-radius:16px; font-size:14px;">⏱️ 计时</button>`;
                 }
@@ -802,7 +839,6 @@
                     </div>
                 `;
             }
-            // 【普通任务】
             else {
                 let syncTip = '';
                 if (task.syncAction === 'add') syncTip = `<span style="font-size:10px; color:var(--primary); margin-left:5px;">(联动数量+1)</span>`;
@@ -870,7 +906,6 @@
             }
         }
 
-        // 每秒刷新计时器文字
         function updateTimerUI() {
             tasks.filter(t => t.isTimer && t.endTime > 0).forEach(task => {
                 const timerTextEl = document.getElementById(`timer-text-${task.id}`);
@@ -883,16 +918,13 @@
                         let timeStr = h > 0 ? `${h}小时${m}分${s}秒` : `${m}分${s}秒`;
                         timerTextEl.innerHTML = `<span style="color:#f59e0b; font-weight:bold;">⏳ 剩余: ${timeStr}</span>`;
                     } else {
-                        // 时间到，刷新页面自动变完成
                         render();
                     }
                 }
             });
         }
 
-        // 启动全局计时刷新
         setInterval(updateTimerUI, 1000);
-
 
         function toggleGroup(groupName) {
             collapsedGroups[groupName] = !collapsedGroups[groupName];
