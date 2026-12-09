@@ -4,6 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>星布谷地日常助手</title>
+    <!-- 引入本地的拖拽库，保证离线可用 -->
+    <script src="./Sortable.min.js"></script>
     <style>
         :root {
             --primary: #d4a373;
@@ -15,7 +17,7 @@
             --success: #10b981;
             --danger: #ef4444;
             --border: #f0e6d2;
-            --highlight: #fef3c7; /* 联动高亮色 */
+            --highlight: #fef3c7;
         }
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         body {
@@ -32,15 +34,26 @@
         .page.active { display: block; }
         
         /* 分类折叠表头 */
+        .group-container { margin-bottom: 12px; }
         .group-header {
             display: flex; justify-content: space-between; align-items: center;
             padding: 12px 16px; background-color: #f5efe6; border-radius: 8px;
             margin: 16px 0 8px 0; font-size: 14px; font-weight: bold;
-            color: var(--primary-dark); cursor: pointer; user-select: none;
+            color: var(--primary-dark); user-select: none;
         }
-        .group-header-left { display: flex; align-items: center; gap: 8px; }
+        .group-header-left { display: flex; align-items: center; gap: 8px; cursor: pointer;}
         .group-header-right { display: flex; align-items: center; gap: 12px; }
         
+        /* 拖拽手柄 */
+        .drag-handle {
+            color: #ccc; font-size: 18px; font-weight: bold;
+            cursor: grab; padding: 0 4px; touch-action: none;
+        }
+        .drag-handle-group {
+            color: var(--primary); font-size: 16px; font-weight: bold;
+            cursor: grab; padding: 0 4px; touch-action: none;
+        }
+
         /* 分类内的快捷添加按钮 */
         .add-btn-in-group {
             background: #fff; border: 1px solid var(--primary); color: var(--primary-dark);
@@ -51,15 +64,15 @@
         }
         .add-btn-in-group:active { background: var(--primary); color: white; transform: scale(0.95); }
 
-        .group-header .arrow { font-size: 12px; transition: transform 0.3s ease; }
+        .arrow { font-size: 12px; transition: transform 0.3s ease; cursor: pointer;}
         .group-header.collapsed .arrow { transform: rotate(-90deg); }
         
-        .task-list { overflow: hidden; transition: max-height 0.3s ease-out; }
+        .task-list { overflow: hidden; transition: max-height 0.3s ease-out; min-height: 10px;}
         .task-list.hidden { display: none; }
 
         /* 普通任务卡片 */
         .task-card {
-            background: var(--card-bg); border-radius: 12px; padding: 16px; margin-bottom: 12px;
+            background: var(--card-bg); border-radius: 12px; padding: 12px 16px; margin-bottom: 12px;
             box-shadow: 0 2px 6px rgba(212, 163, 115, 0.08); display: flex; justify-content: space-between; align-items: center;
             border: 1px solid var(--border);
         }
@@ -73,7 +86,7 @@
         
         /* 子任务（大任务）卡片 */
         .parent-card {
-            background: var(--card-bg); border-radius: 12px; padding: 16px; margin-bottom: 12px;
+            background: var(--card-bg); border-radius: 12px; padding: 12px 16px; margin-bottom: 12px;
             box-shadow: 0 2px 6px rgba(212, 163, 115, 0.08); border: 1px solid var(--border);
         }
         .parent-header {
@@ -106,7 +119,6 @@
         .task-card.done .task-name::after { content: ''; }
         .parent-card.done { opacity: 0.6; background: #fafafa; border-color: #eee; }
         .done-text { color: var(--success); font-weight: bold; font-size: 14px;}
-        .locked-text { color: var(--text-light); font-size: 12px; font-weight: normal; margin-left: 5px;}
 
         /* 底部导航 */
         .bottom-nav {
@@ -132,7 +144,6 @@
         .input-group label { display: block; font-size: 14px; margin-bottom: 8px; color: var(--text-light); }
         .input-group input, .input-group select, .input-group textarea { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; outline: none; background: #fafafa;}
         .input-group textarea { resize: vertical; height: 120px; font-family: monospace; font-size: 12px; }
-        .input-group input:disabled { background: #eee; color: #999; }
         
         .dynamic-area { display: none; padding: 12px; background: #fdfaf6; border-radius: 8px; margin-bottom: 16px; border: 1px solid var(--border);}
         .dynamic-area.active { display: block; }
@@ -287,25 +298,30 @@
     </div>
 
     <script>
-        // 数据加载 (版本号升级至 v11)
-        let tasks = JSON.parse(localStorage.getItem('gameTasks_v11')); 
-        let editingTaskId = null; 
-        let collapsedGroups = JSON.parse(localStorage.getItem('gameCollapsedGroups')) || {};
-
+        // ==========================================
+        // 🛡️ 数据存储区
+        // ==========================================
+        const STORAGE_KEY = 'PetitPlanetTasks_Final'; 
+        let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        // 默认分类顺序（洛米排最前）
+        let groupOrder = JSON.parse(localStorage.getItem('PetitPlanetGroupOrder')) || ['洛米电视购', '日常', '友邻', '采集', '冬季日常'];
+        
         if (!tasks) {
             tasks = [
-                // 1. 置顶的无分类项
+                // 1. 绝对置顶的单项任务（没有分类，靠名字判断）
                 { id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true },
-                { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 
-                // 2. 洛米电视购 (置顶分类 + 联动同步 + 不可删除 + 完成后不消失)
+                // 2. 洛米电视购（分类置顶）
                 { id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'add', targetName: '星锚数量' },
                 { id: 5, group: '洛米电视购', name: '星海旅行', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, syncAction: 'sub', targetName: '星锚数量' },
-                { id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true }, // 数量本身不刷新，手动调
+                { id: 6, group: '洛米电视购', name: '星锚数量', current: 0, max: 10, resetType: 'none', isFixed: true, stayInTodo: true }, 
                 
-                // 3. 采集分类
+                // 3. 普通分类：日常
+                { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
+
+                // 4. 其他分类
                 { 
-                    id: 1, group: '采集', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6),
+                    id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6),
                     subTasks: [
                         { id: 101, name: '聊天', current: 0, max: 1 },
                         { id: 102, name: '送礼', current: 0, max: 1 }
@@ -320,12 +336,77 @@
                 },
                 { id: 8, group: '采集', name: '矿石', isParent: false, current: 0, max: 10, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 { id: 9, group: '采集', name: '土包', isParent: false, current: 0, max: 4, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
-
-                // 4. 冬季日常
                 { id: 10, group: '冬季日常', name: '雪堆', isParent: false, current: 0, max: 5, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) },
                 { id: 11, group: '冬季日常', name: '推雪人', isParent: false, current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) }
             ];
             saveData();
+        }
+
+        let editingTaskId = null; 
+        let collapsedGroups = JSON.parse(localStorage.getItem('gameCollapsedGroups')) || {};
+
+        // --- 拖拽排序初始化 ---
+        function initSortable() {
+            const todoContainer = document.getElementById('page-todo');
+            
+            // 1. 分类拖拽
+            if(todoContainer.sortableGroupInstance) todoContainer.sortableGroupInstance.destroy();
+            todoContainer.sortableGroupInstance = new Sortable(todoContainer, {
+                handle: '.drag-handle-group',
+                animation: 150,
+                onEnd: function() {
+                    let newGroupOrder = [];
+                    document.querySelectorAll('#page-todo .group-container').forEach(el => {
+                        let gName = el.getAttribute('data-group');
+                        if (gName && gName !== '无分类' && gName !== '置顶') newGroupOrder.push(gName);
+                    });
+                    groupOrder.forEach(g => { if(!newGroupOrder.includes(g)) newGroupOrder.push(g); });
+                    
+                    groupOrder = newGroupOrder;
+                    localStorage.setItem('PetitPlanetGroupOrder', JSON.stringify(groupOrder));
+                    render();
+                }
+            });
+
+            // 2. 任务拖拽
+            document.querySelectorAll('#page-todo .task-list').forEach(list => {
+                if(list.sortableTaskInstance) list.sortableTaskInstance.destroy();
+                list.sortableTaskInstance = new Sortable(list, {
+                    handle: '.drag-handle',
+                    group: 'shared', 
+                    animation: 150,
+                    onEnd: function(evt) {
+                        let targetGroup = evt.to.getAttribute('data-group') || '';
+                        let taskId = parseInt(evt.item.getAttribute('data-id'));
+                        let task = tasks.find(t => t.id === taskId);
+                        
+                        if(task && targetGroup !== '置顶') {
+                            task.group = targetGroup === '无分类' ? '' : targetGroup;
+                        }
+
+                        let newOrderIds = [];
+                        document.querySelectorAll('#page-todo .task-card, #page-todo .parent-card').forEach(el => {
+                            newOrderIds.push(parseInt(el.getAttribute('data-id')));
+                        });
+
+                        tasks.forEach(t => {
+                            if(!newOrderIds.includes(t.id)) newOrderIds.push(t.id);
+                        });
+
+                        let newTasks = [];
+                        newOrderIds.forEach(id => {
+                            let found = tasks.find(t => t.id === id);
+                            if(found) newTasks.push(found);
+                        });
+
+                        if(newTasks.length === tasks.length) {
+                            tasks = newTasks;
+                            saveData();
+                            render();
+                        }
+                    }
+                });
+            });
         }
 
         // --- 数据备份与迁移 ---
@@ -444,9 +525,8 @@
             if (hasChanged) { saveData(); render(); }
         }
 
-        // 判断是否完成（同时处理“永远留在未完成”的特殊标记）
         function isTaskDone(task) {
-            if (task.stayInTodo) return false; // 强制留在未完成
+            if (task.stayInTodo) return false;
             if (task.isParent) {
                 if (!task.subTasks || task.subTasks.length === 0) return false; 
                 return task.subTasks.every(st => st.current >= st.max);
@@ -459,7 +539,7 @@
             const doneContainer = document.getElementById('page-done');
             todoContainer.innerHTML = ''; doneContainer.innerHTML = '';
 
-            // 分组
+            // 按照任务的数据来分组
             const groupedTasks = {};
             tasks.forEach(task => {
                 let g = task.group || '无分类';
@@ -467,58 +547,113 @@
                 groupedTasks[g].push(task);
             });
 
-            // 确保“洛米电视购”置顶，排在其他分类前面
-            const groupOrder = Object.keys(groupedTasks).sort((a, b) => {
-                if (a === '洛米电视购') return -1;
-                if (b === '洛米电视购') return 1;
-                if (a === '无分类') return -1;
-                if (b === '无分类') return 1;
-                return 0;
-            });
-
-            groupOrder.forEach(groupName => {
-                const groupTasks = groupedTasks[groupName];
-                const todoTasks = groupTasks.filter(t => !isTaskDone(t));
-                const doneTasks = groupTasks.filter(t => isTaskDone(t));
-
-                const isCollapsed = collapsedGroups[groupName] ? 'collapsed' : '';
-                const isHidden = collapsedGroups[groupName] ? 'hidden' : '';
+            // --- 1. 渲染绝对置顶（米游社） ---
+            let topHtml = '';
+            if (groupedTasks['无分类']) {
+                const topTasks = groupedTasks['无分类'].filter(t => t.name === '米游社每日签到' || t.isTop === true);
+                const normalTasks = groupedTasks['无分类'].filter(t => t.name !== '米游社每日签到' && t.isTop !== true);
                 
-                // 洛米电视购和无分类置顶的特殊 UI
-                let headerHtml = '';
-                if (groupName === '无分类') {
-                    headerHtml = `<div class="group-title" style="margin-top:16px; margin-bottom:8px; font-size:14px; color:var(--primary-dark); font-weight:bold; padding-left:4px;">置顶任务</div>`;
-                } else {
-                    headerHtml = `
-                        <div class="group-header ${isCollapsed}" onclick="toggleGroup('${groupName}')">
-                            <div class="group-header-left">
-                                <span>${groupName}</span>
+                if (topTasks.length > 0) {
+                    topHtml += `<div class="group-container" data-group="置顶"><div class="task-list" data-group="置顶">`;
+                    topHtml += topTasks.filter(t=>!isTaskDone(t)).map(t => createCardHTML(t)).join('');
+                    topHtml += `</div></div>`;
+                }
+                groupedTasks['无分类'] = normalTasks; // 剩下的正常渲染
+            }
+            todoContainer.innerHTML += topHtml;
+
+            // --- 2. 渲染洛米电视购（置顶分类） ---
+            if (groupedTasks['洛米电视购']) {
+                const gName = '洛米电视购';
+                const gTasks = groupedTasks[gName];
+                const todoTasks = gTasks.filter(t => !isTaskDone(t));
+                
+                todoContainer.innerHTML += `
+                    <div class="group-container" data-group="${gName}">
+                        <div class="group-header">
+                            <div class="group-header-left" onclick="toggleGroup('${gName}')">
+                                <span class="drag-handle-group">☰</span>
+                                <span>${gName}</span>
                             </div>
                             <div class="group-header-right">
-                                <span class="add-btn-in-group" onclick="event.stopPropagation(); openModal(null, '${groupName}')">+ 任务</span>
-                                <span class="arrow">▼</span>
+                                <span class="arrow" onclick="toggleGroup('${gName}')">▼</span>
+                            </div>
+                        </div>
+                        <div class="task-list ${collapsedGroups[gName] ? 'hidden' : ''}" data-group="${gName}">
+                            ${todoTasks.length === 0 ? '<div style="font-size:12px; color:#aaa; text-align:center; padding:10px;">暂无任务</div>' : todoTasks.map(t => createCardHTML(t)).join('')}
+                        </div>
+                    </div>
+                `;
+                delete groupedTasks['洛米电视购'];
+            }
+
+            // --- 3. 渲染其他普通分类 ---
+            groupOrder = groupOrder.filter(g => groupedTasks[g] || g === '无分类');
+            for (let g in groupedTasks) {
+                if (!groupOrder.includes(g)) groupOrder.push(g);
+            }
+
+            groupOrder.forEach(groupName => {
+                const gTasks = groupedTasks[groupName];
+                if (!gTasks || gTasks.length === 0) return;
+
+                const todoTasks = gTasks.filter(t => !isTaskDone(t));
+
+                if (todoTasks.length > 0 || groupName === '无分类') {
+                    todoContainer.innerHTML += `
+                        <div class="group-container" data-group="${groupName}">
+                            ${groupName !== '无分类' ? `
+                            <div class="group-header">
+                                <div class="group-header-left" onclick="toggleGroup('${groupName}')">
+                                    <span class="drag-handle-group">☰</span>
+                                    <span>${groupName}</span>
+                                </div>
+                                <div class="group-header-right">
+                                    <span class="add-btn-in-group" onclick="event.stopPropagation(); openModal(null, '${groupName}')">+ 任务</span>
+                                    <span class="arrow" onclick="toggleGroup('${groupName}')">▼</span>
+                                </div>
+                            </div>` : ''}
+                            <div class="task-list ${collapsedGroups[groupName] && groupName !== '无分类' ? 'hidden' : ''}" data-group="${groupName}">
+                                ${todoTasks.length === 0 && groupName !== '无分类' ? '<div style="font-size:12px; color:#aaa; text-align:center; padding:10px;">暂无任务</div>' : todoTasks.map(t => createCardHTML(t)).join('')}
                             </div>
                         </div>
                     `;
                 }
-
-                if (todoTasks.length > 0) {
-                    let html = headerHtml;
-                    html += `<div class="task-list ${isHidden}">${todoTasks.map(t => createCardHTML(t)).join('')}</div>`;
-                    todoContainer.innerHTML += html;
-                }
-                if (doneTasks.length > 0) {
-                    let html = headerHtml;
-                    html += `<div class="task-list ${isHidden}">${doneTasks.map(t => createCardHTML(t)).join('')}</div>`;
-                    doneContainer.innerHTML += html;
-                }
             });
+
+            // 渲染已完成（逻辑不变，去掉拖拽手柄）
+            for (let groupName in groupedTasks) {
+                const gTasks = groupedTasks[groupName];
+                const doneTasks = gTasks.filter(t => isTaskDone(t));
+
+                if (doneTasks.length > 0) {
+                    doneContainer.innerHTML += `
+                        <div class="group-container">
+                            ${groupName !== '无分类' ? `
+                            <div class="group-header">
+                                <div class="group-header-left">
+                                    <span>${groupName}</span>
+                                </div>
+                            </div>` : ''}
+                            <div class="task-list">
+                                ${doneTasks.map(t => createCardHTML(t)).join('')}
+                            </div>
+                        </div>
+                    `;
+                }
+            }
+            
+            if (groupedTasks['洛米电视购']) {
+                 const doneTasks = groupedTasks['洛米电视购'].filter(t => isTaskDone(t));
+                 // 洛米不会有完成
+            }
 
             if (todoContainer.innerHTML === '') todoContainer.innerHTML = '<div style="text-align:center; color:#9ca3af; margin-top:40px;">太棒了！没有未完成的任务。</div>';
             if (doneContainer.innerHTML === '') doneContainer.innerHTML = '<div style="text-align:center; color:#9ca3af; margin-top:40px;">还没有完成的任务哦。</div>';
             
             updateGroupSuggestions();
             renderAuthorInfo();
+            initSortable();
         }
 
         function createCardHTML(task) {
@@ -558,26 +693,33 @@
                 }).join('');
 
                 return `
-                    <div class="parent-card ${isDone?'done':''}">
+                    <div class="parent-card ${isDone?'done':''}" data-id="${task.id}">
                         <div class="parent-header">
-                            <div class="parent-title" onclick="openModal(${task.id})">📁 ${task.name}</div>
+                            <div class="parent-title" onclick="openModal(${task.id})">
+                                ${!isDone ? '<span class="drag-handle">☰</span>' : ''} 📁 ${task.name}
+                            </div>
                             ${!isDone ? `<div class="reset-info">${resetText}</div>` : '<span class="done-text">全通 ✓</span>'}
                         </div>
                         ${subTasksHtml}
                     </div>
                 `;
             } else {
-                // 判断是不是“购买星锚”或者“星海旅行”这种可以同步的任务，给个小提示
                 let syncTip = '';
                 if (task.syncAction === 'add') syncTip = `<span style="font-size:10px; color:var(--primary); margin-left:5px;">(联动数量+1)</span>`;
                 if (task.syncAction === 'sub') syncTip = `<span style="font-size:10px; color:var(--primary); margin-left:5px;">(联动数量-1)</span>`;
+                
+                // 米游社没有拖拽手柄
+                const showHandle = !isDone && task.name !== '米游社每日签到';
 
                 return `
-                    <div class="task-card ${isDone ? 'done' : ''} ${highlightClass}">
-                        <div class="task-info" onclick="openModal(${task.id})">
-                            <div class="task-name">${task.name}${syncTip}</div>
-                            <div class="task-progress">进度：${task.current} / ${task.max}</div>
-                            ${!isDone ? `<div class="reset-info">${resetText}</div>` : ''}
+                    <div class="task-card ${isDone ? 'done' : ''} ${highlightClass}" data-id="${task.id}">
+                        <div class="task-info" style="display:flex; align-items:center;">
+                            ${showHandle ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
+                            <div onclick="openModal(${task.id})" style="flex:1;">
+                                <div class="task-name">${task.name}${syncTip}</div>
+                                <div class="task-progress">进度：${task.current} / ${task.max}</div>
+                                ${!isDone ? `<div class="reset-info">${resetText}</div>` : ''}
+                            </div>
                         </div>
                         <div class="controls">
                             ${!isDone ? `
@@ -606,7 +748,6 @@
             datalist.innerHTML = groups.map(g => `<option value="${g}">`).join('');
         }
 
-        // 核心加减逻辑（带联动）
         function changeCount(taskId, subId, delta) {
             const task = tasks.find(t => t.id === taskId);
             if (!task) return;
@@ -623,16 +764,12 @@
                 if (task.current < 0) task.current = 0;
                 if (task.current > task.max) task.current = task.max;
 
-                // 处理联动逻辑：比如点了“购买星锚”或“星海旅行”
                 if (task.syncAction && task.targetName) {
                     const targetTask = tasks.find(t => t.name === task.targetName);
                     if (targetTask) {
-                        if (task.syncAction === 'add') {
-                            targetTask.current += delta; // 加号则同步增加
-                        } else if (task.syncAction === 'sub') {
-                            targetTask.current -= delta; // 加号则同步减少
-                        }
-                        // 限制被联动任务的范围
+                        if (task.syncAction === 'add') targetTask.current += delta; 
+                        else if (task.syncAction === 'sub') targetTask.current -= delta;
+                        
                         if (targetTask.current < 0) targetTask.current = 0;
                         if (targetTask.current > targetTask.max) targetTask.current = targetTask.max;
                     }
@@ -690,13 +827,7 @@
                 document.getElementById('modalTitle').innerText = '编辑任务';
                 
                 const task = tasks.find(t => t.id === id);
-                
-                // 如果是固定任务，不允许删除
-                if (task.isFixed) {
-                    btnDelete.style.display = 'none';
-                } else {
-                    btnDelete.style.display = 'block';
-                }
+                btnDelete.style.display = task.isFixed ? 'none' : 'block';
 
                 inputGroup.value = task.group || '';
                 inputName.value = task.name;
@@ -720,7 +851,7 @@
                 editingTaskId = null;
                 document.getElementById('modalTitle').innerText = '添加新任务';
                 btnDelete.style.display = 'none';
-                inputGroup.value = defaultGroup;
+                inputGroup.value = defaultGroup === '无分类' ? '' : defaultGroup;
                 inputName.value = '';
                 document.getElementById('inputMax').value = '1';
                 document.getElementById('inputResetType').value = 'daily';
@@ -791,7 +922,6 @@
                 if (index !== -1) {
                     let current = !isParent ? Math.min(tasks[index].current || 0, taskData.max) : 0;
                     if (tasks[index].isParent !== isParent) current = 0;
-                    // 保留原有的特殊属性
                     let originalData = tasks[index];
                     tasks[index] = { ...originalData, ...taskData, current: current };
                 }
@@ -813,7 +943,7 @@
             saveData(); closeModal(); render();
         }
 
-        function saveData() { localStorage.setItem('gameTasks_v11', JSON.stringify(tasks)); }
+        function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
 
         checkResets(); render(); setInterval(checkResets, 60000);
     </script>
