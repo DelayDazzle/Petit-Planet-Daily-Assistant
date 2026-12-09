@@ -6,9 +6,9 @@
     <title>星布谷地日常助手</title>
     <style>
         :root {
-            --primary: #d4a373; /* 修改为类似截图的暖黄色 */
+            --primary: #d4a373;
             --primary-dark: #bc8a5f;
-            --bg: #fdfaf6; /* 暖色背景 */
+            --bg: #fdfaf6;
             --card-bg: #ffffff;
             --text: #3b3b3b;
             --text-light: #888;
@@ -19,7 +19,7 @@
         * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
         body {
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            background-color: var(--bg); color: var(--text); padding-bottom: 120px;
+            background-color: var(--bg); color: var(--text); padding-bottom: 150px; /* 增加了底部留白，防遮挡 */
         }
         .header {
             background: var(--card-bg); padding: 16px; text-align: center;
@@ -76,7 +76,7 @@
         .sub-name::after { content: '✎'; font-size: 10px; color: #cbd5e1; }
 
         /* 控制按钮 */
-        .controls { display: flex; align-items: center; gap: 12px; }
+        .controls { display: flex; align-items: center; gap: 8px; }
         .btn-circle {
             width: 32px; height: 32px; border-radius: 50%; border: none;
             background: #f5efe6; color: var(--primary-dark); font-size: 18px; font-weight: bold;
@@ -89,6 +89,7 @@
         .task-card.done .task-name { text-decoration: line-through; color: var(--text-light); }
         .task-card.done .task-name::after { content: ''; }
         .parent-card.done { opacity: 0.6; background: #fafafa; border-color: #eee; }
+        .done-text { color: var(--success); font-weight: bold; font-size: 14px;}
 
         /* 底部导航 */
         .bottom-nav {
@@ -99,8 +100,9 @@
         .nav-item { flex: 1; text-align: center; padding: 16px 0; font-size: 15px; color: var(--text-light); font-weight: 500; cursor: pointer; }
         .nav-item.active { color: var(--primary-dark); font-weight: bold; }
 
+        /* 悬浮按钮 */
         .fab {
-            position: fixed; bottom: 140px; right: 20px; width: 56px; height: 56px; border-radius: 50%;
+            position: fixed; bottom: 100px; right: 20px; width: 56px; height: 56px; border-radius: 50%;
             background: var(--primary); color: white; font-size: 32px; border: none;
             box-shadow: 0 4px 12px rgba(212, 163, 115, 0.4); display: flex; justify-content: center; align-items: center; cursor: pointer; z-index: 20;
         }
@@ -246,15 +248,16 @@
     </div>
 
     <script>
-        // 数据加载 (版本号升为 v7 以确保刷新你的初始数据)
-        let tasks = JSON.parse(localStorage.getItem('gameTasks_v7')); 
+        // 数据加载 (版本号升为 v8 以确保刷新初始数据)
+        let tasks = JSON.parse(localStorage.getItem('gameTasks_v8')); 
         let editingTaskId = null; 
         let collapsedGroups = JSON.parse(localStorage.getItem('gameCollapsedGroups')) || {};
 
-        // 初始数据示例 (包含你的云果好友)
+        // 初始数据示例
         if (!tasks) {
             tasks = [
-                { id: 0, group: '', name: '签到', current: 0, max: 1, resetType: 'daily', hour: 4, nextReset: getDailyNextReset(4) },
+                // 修改：米游社每日签到，0点刷新
+                { id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0) },
                 { 
                     id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6),
                     subTasks: [
@@ -269,14 +272,14 @@
                         { id: 202, name: '飞流星', current: 0, max: 3 }
                     ]
                 },
-                { id: 3, group: '采集', name: '矿产', isParent: false, current: 0, max: 5, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) }
+                // 修改：洛米电视购-星锚，无分类，上限3，6点刷新
+                { id: 3, group: '', name: '洛米电视购-星锚', isParent: false, current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6) }
             ];
             saveData();
         }
 
         // --- 作者信息渲染 ---
         function renderAuthorInfo() {
-            // 插在页面最下方
             const authorHtml = `
                 <div class="author-info">
                     <div class="author-title">星布谷地 · 专属名片</div>
@@ -292,7 +295,6 @@
                     </div>
                 </div>
             `;
-            // 将作者信息追加到未完成和已完成页面的底部
             document.getElementById('page-todo').innerHTML += authorHtml;
             document.getElementById('page-done').innerHTML += authorHtml;
         }
@@ -300,23 +302,15 @@
         // 一键复制功能
         function copyText(text, element) {
             if (navigator.clipboard && window.isSecureContext) {
-                navigator.clipboard.writeText(text).then(() => {
-                    showCopySuccess(element);
-                });
+                navigator.clipboard.writeText(text).then(() => showCopySuccess(element));
             } else {
-                // 兼容非HTTPS环境的降级方案
                 let textArea = document.createElement("textarea");
                 textArea.value = text;
                 textArea.style.position = "fixed";
                 document.body.appendChild(textArea);
-                textArea.focus();
-                textArea.select();
-                try {
-                    document.execCommand('copy');
-                    showCopySuccess(element);
-                } catch (err) {
-                    alert('复制失败，请长按手动复制');
-                }
+                textArea.focus(); textArea.select();
+                try { document.execCommand('copy'); showCopySuccess(element); } 
+                catch (err) { alert('复制失败，请长按手动复制'); }
                 document.body.removeChild(textArea);
             }
         }
@@ -415,9 +409,7 @@
             if (todoContainer.innerHTML === '') todoContainer.innerHTML = '<div style="text-align:center; color:#9ca3af; margin-top:40px;">太棒了！没有未完成的任务。</div>';
             if (doneContainer.innerHTML === '') doneContainer.innerHTML = '<div style="text-align:center; color:#9ca3af; margin-top:40px;">还没有完成的任务哦。</div>';
             
-            // 渲染分类下拉
             updateGroupSuggestions();
-            // 渲染作者卡片
             renderAuthorInfo();
         }
 
@@ -447,7 +439,11 @@
                                     <button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">-</button>
                                     <div class="count-display">${st.current}/${st.max}</div>
                                     <button class="btn-circle plus" onclick="changeCount(${task.id}, ${st.id}, 1)">+</button>
-                                ` : '<span style="font-size:12px; color:var(--success); font-weight:bold;">✓</span>'}
+                                ` : `
+                                    <!-- 已完成状态也加上了减号，防止误触 -->
+                                    <button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">-</button>
+                                    <span class="done-text" style="margin-left:8px;">✓ 已完成</span>
+                                `}
                             </div>
                         </div>
                     `;
@@ -457,7 +453,7 @@
                     <div class="parent-card ${isDone?'done':''}">
                         <div class="parent-header">
                             <div class="parent-title" onclick="openModal(${task.id})">📁 ${task.name}</div>
-                            ${!isDone ? `<div class="reset-info">${resetText}</div>` : '<span style="color:var(--success); font-weight:bold;">全通 ✓</span>'}
+                            ${!isDone ? `<div class="reset-info">${resetText}</div>` : '<span class="done-text">全通 ✓</span>'}
                         </div>
                         ${subTasksHtml}
                     </div>
@@ -475,7 +471,11 @@
                                 <button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">-</button>
                                 <div class="count-display">${task.current}</div>
                                 <button class="btn-circle plus" onclick="changeCount(${task.id}, null, 1)">+</button>
-                            ` : '<span style="color:var(--success); font-weight:bold;">已完成 ✓</span>'}
+                            ` : `
+                                <!-- 已完成状态也加上了减号，防止误触 -->
+                                <button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">-</button>
+                                <span class="done-text" style="margin-left:8px;">已完成 ✓</span>
+                            `}
                         </div>
                     </div>
                 `;
@@ -494,9 +494,11 @@
             datalist.innerHTML = groups.map(g => `<option value="${g}">`).join('');
         }
 
+        // --- 交互逻辑 ---
         function changeCount(taskId, subId, delta) {
             const task = tasks.find(t => t.id === taskId);
             if (!task) return;
+            
             if (subId) {
                 let st = task.subTasks.find(s => s.id === subId);
                 if(st) {
@@ -509,6 +511,7 @@
                 if (task.current < 0) task.current = 0;
                 if (task.current > task.max) task.current = task.max;
             }
+            // 保存并重新渲染，此时如果减了次数，任务就会自动跑回未完成列表
             saveData(); render();
         }
 
@@ -668,7 +671,7 @@
             saveData(); closeModal(); render();
         }
 
-        function saveData() { localStorage.setItem('gameTasks_v7', JSON.stringify(tasks)); }
+        function saveData() { localStorage.setItem('gameTasks_v8', JSON.stringify(tasks)); }
 
         checkResets(); render(); setInterval(checkResets, 60000);
     </script>
