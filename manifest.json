@@ -1,6 +1,6 @@
 {
   "name": "星布谷地日常助手",
-  "short_name": "星布谷地",
+  "short_name": "星布谷地日常助手",
   "description": "星布谷地日常助手，用于记录每日任务和打卡",
   "start_url": "./index.html",
   "display": "standalone",
