@@ -24,6 +24,10 @@
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             background-color: var(--bg); color: var(--text); padding-bottom: 150px;
         }
+        
+        /* ✅ 新增：弹窗打开时锁定背景滚动 */
+        body.modal-open { overflow: hidden; }
+
         .header {
             background: var(--card-bg); padding: 12px 16px; text-align: center;
             font-weight: bold; font-size: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
@@ -237,7 +241,7 @@
     </div>
 
     <!-- 任务弹窗 -->
-    <div id="taskModal" class="modal">
+    <div id="taskModal" class="modal" onclick="modalOverlayClick(event)">
         <div class="modal-content">
             <h3 id="modalTitle" style="margin-bottom: 20px; text-align: center;">添加新任务</h3>
             <div class="input-group">
@@ -304,7 +308,7 @@
                 </div>
             </div>
             <div class="modal-actions">
-                <button class="btn-text btn-cancel" onclick="closeModal()">取消</button>
+                <button class="btn-text btn-cancel" onclick="closeModalById('taskModal')">取消</button>
                 <button class="btn-text btn-save" onclick="saveTask()">保存</button>
             </div>
             <button id="btnDelete" class="btn-text btn-danger" onclick="deleteTaskFromModal()">删除此任务</button>
@@ -312,7 +316,7 @@
     </div>
 
     <!-- 计时器弹窗 -->
-    <div id="timerModal" class="modal">
+    <div id="timerModal" class="modal" onclick="modalOverlayClick(event)">
         <div class="modal-content">
             <h3 style="margin-bottom: 20px; text-align: center;">⏱️ 设置堆肥时间</h3>
             <div class="timer-input-row">
@@ -323,14 +327,14 @@
             </div>
             <div class="timer-preview" id="timerPreview">预计 14:30 完成</div>
             <div class="modal-actions">
-                <button class="btn-text btn-cancel" onclick="document.getElementById('timerModal').classList.remove('active')">取消</button>
+                <button class="btn-text btn-cancel" onclick="closeModalById('timerModal')">取消</button>
                 <button class="btn-text btn-save" onclick="startTimer()">开始计时</button>
             </div>
         </div>
     </div>
 
     <!-- 云同步弹窗 -->
-    <div id="cloudModal" class="modal cloud-modal">
+    <div id="cloudModal" class="modal cloud-modal" onclick="modalOverlayClick(event)">
         <div class="modal-content" style="max-width: 400px; padding: 0; overflow: hidden;">
             <div style="background: #2c3e50; color: white; padding: 16px; text-align: center;">
                 <h3 style="margin: 0;">☁️ 云端同步</h3>
@@ -385,13 +389,13 @@
             </div>
 
             <div style="padding:12px; background:#fafafa; border-top:1px solid #eee; text-align:center;">
-                <button style="background:none; border:none; color:#666; font-size:14px;" onclick="document.getElementById('cloudModal').classList.remove('active')">关闭</button>
+                <button style="background:none; border:none; color:#666; font-size:14px;" onclick="closeModalById('cloudModal')">关闭</button>
             </div>
         </div>
     </div>
 
-    <!-- 本地备份弹窗 (新增独立弹窗) -->
-    <div id="localBackupModal" class="modal">
+    <!-- 本地备份弹窗 -->
+    <div id="localBackupModal" class="modal" onclick="modalOverlayClick(event)">
         <div class="modal-content" style="max-width: 400px; padding: 0; overflow: hidden;">
             <div style="background: #10b981; color: white; padding: 16px; text-align: center;">
                 <h3 style="margin: 0;">💾 本地备份与恢复</h3>
@@ -402,17 +406,18 @@
                     当数据意外丢失或更换设备时，可通过导入文件来恢复。
                 </p>
                 <div style="display:flex; flex-direction:column; gap:12px;">
+                    <!-- ✅ 这里已统一使用 📤 和 📥 -->
                     <button class="btn-sync" style="background:#f3f4f6; color:#333; border:1px solid #e5e7eb;" onclick="downloadLocalFile()">
-                        💾 导出数据到本地文件
+                        📤 导出数据到本地文件
                     </button>
                     <button class="btn-sync" style="background:#fff8e1; color:#b26a00; border:1px solid #ffe0b2;" onclick="triggerImport()">
-                        📂 从本地文件导入 (覆盖本地)
+                        📥 从本地文件导入 (覆盖本地)
                     </button>
                 </div>
                 <div class="cloud-status" id="localStatus" style="margin-top: 16px;"></div>
             </div>
             <div style="padding:12px; background:#fafafa; border-top:1px solid #eee; text-align:center;">
-                <button style="background:none; border:none; color:#666; font-size:14px;" onclick="document.getElementById('localBackupModal').classList.remove('active')">关闭</button>
+                <button style="background:none; border:none; color:#666; font-size:14px;" onclick="closeModalById('localBackupModal')">关闭</button>
             </div>
         </div>
     </div>
@@ -496,6 +501,27 @@
 
         let editingTaskId = null; 
         let collapsedGroups = JSON.parse(localStorage.getItem('gameCollapsedGroups')) || {};
+
+        /* ==================== 弹窗平滑控制与背景锁定 ==================== */
+        function openModalById(id) {
+            document.getElementById(id).classList.add('active');
+            document.body.classList.add('modal-open');
+        }
+
+        function closeModalById(id) {
+            document.getElementById(id).classList.remove('active');
+            if (!document.querySelector('.modal.active')) {
+                document.body.classList.remove('modal-open');
+            }
+        }
+
+        function modalOverlayClick(event) {
+            if (event.target === event.currentTarget) {
+                closeModalById(event.currentTarget.id);
+            }
+        }
+
+        /* ==================== 主要逻辑 ==================== */
 
         function toggleGlobalSortLock() {
             isGlobalSortLocked = !isGlobalSortLocked;
@@ -686,6 +712,7 @@
             `;
             todoContainer.innerHTML += pinnedHtml;
 
+            // ✅ 恢复原本的图标
             let lockIcon = isGlobalSortLocked ? '🌰' : '☁️';
             todoContainer.innerHTML += `
                 <div class="global-lock-bar">
@@ -720,6 +747,7 @@
                     const displayName = groupName === '无分类' ? '未分类任务' : groupName;
                     const lockS = groupLocks[groupName] ? groupLocks[groupName].sort : false;
                     const lockE = groupLocks[groupName] ? groupLocks[groupName].edit : false;
+                    // ✅ 恢复原本的图标
                     const sortIcon = lockS ? '🌰' : '☁️';
                     const editIcon = lockE ? '🌰' : '☁️';
                     
@@ -897,7 +925,7 @@
         let currentTimerTaskId = null;
         function openTimerModal(id) {
             currentTimerTaskId = id;
-            document.getElementById('timerModal').classList.add('active');
+            openModalById('timerModal');
             document.getElementById('timerHour').value = '0';
             document.getElementById('timerMin').value = '30';
             updateTimerPreview(); 
@@ -920,7 +948,7 @@
             const m = parseInt(document.getElementById('timerMin').value) || 0;
             if(h === 0 && m === 0) return alert('请输入有效的时间');
             const task = tasks.find(t => t.id === currentTimerTaskId);
-            if(task) { task.endTime = Date.now() + (h * 3600 + m * 60) * 1000; saveData(); document.getElementById('timerModal').classList.remove('active'); render(); }
+            if(task) { task.endTime = Date.now() + (h * 3600 + m * 60) * 1000; saveData(); closeModalById('timerModal'); render(); }
         }
         function cancelTimer(id) {
             const task = tasks.find(t => t.id === id);
@@ -1010,7 +1038,7 @@
         }
 
         function openModal(id = null, defaultGroup = '') {
-            document.getElementById('taskModal').classList.add('active');
+            openModalById('taskModal');
             const btnDelete = document.getElementById('btnDelete');
             const subInputs = document.getElementById('subTaskInputs');
             const inputName = document.getElementById('inputName');
@@ -1068,7 +1096,7 @@
             handleResetTypeChange();
         }
 
-        function closeModal() { document.getElementById('taskModal').classList.remove('active'); }
+        function closeModal() { closeModalById('taskModal'); }
 
         function saveTask() {
             const group = document.getElementById('inputGroup').value.trim();
@@ -1176,7 +1204,7 @@
         /* ==================== 云同步 ==================== */
 
         function openCloudModal() {
-            document.getElementById('cloudModal').classList.add('active');
+            openModalById('cloudModal');
             document.getElementById('ghToken').value = cloudConfig.token;
             document.getElementById('ghGistId').value = cloudConfig.gistId;
             updateCloudStatus(cloudConfig.token && cloudConfig.gistId ? '已连接' : '请先配置', '');
@@ -1310,7 +1338,7 @@
         /* ==================== 本地备份 ==================== */
 
         function openLocalBackupModal() {
-            document.getElementById('localBackupModal').classList.add('active');
+            openModalById('localBackupModal');
             const status = document.getElementById('localStatus');
             if (status) {
                 status.innerText = '';
@@ -1318,7 +1346,6 @@
             }
         }
 
-        // 导出：任务 + 分类排序 + 锁定状态
         function downloadLocalFile() {
             const exportData = {
                 app: 'PetitPlanetTasks',
@@ -1349,22 +1376,20 @@
             }
         }
 
-        // 触发文件选择
         function triggerImport() {
             const input = document.getElementById('importFile');
             if (!input) return alert('导入组件未就绪，请刷新页面重试');
-            input.value = ''; // 允许重复选择同一个文件
+            input.value = '';
             input.click();
         }
 
-        // 读取用户选择的文件
         function handleImportFile(event) {
             const file = event.target.files && event.target.files[0];
             if (!file) return;
             const reader = new FileReader();
             reader.onload = function (e) {
                 let text = String(e.target.result || '');
-                if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // 去除 UTF-8 BOM
+                if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); 
                 let parsed = null;
                 try {
                     parsed = JSON.parse(text);
@@ -1377,7 +1402,6 @@
             reader.readAsText(file, 'utf-8');
         }
 
-        // 校验并应用导入数据
         function applyImportData(parsed) {
             let importedTasks = null;
             let importedGroupOrder = null;
@@ -1385,10 +1409,8 @@
             let importedGlobalLock = null;
 
             if (Array.isArray(parsed)) {
-                // 旧版备份：纯任务数组
                 importedTasks = parsed;
             } else if (parsed && Array.isArray(parsed.tasks)) {
-                // 新版备份 / 云同步数据：完整结构
                 importedTasks = parsed.tasks;
                 importedGroupOrder = parsed.groupOrder;
                 importedGroupLocks = parsed.groupLocks;
@@ -1399,7 +1421,6 @@
 
             if (importedTasks.length === 0) return alert('❌ 备份文件中没有任何任务数据');
 
-            // 结构校验
             for (const t of importedTasks) {
                 if (!t || typeof t !== 'object' || typeof t.name !== 'string' || !t.name.trim()) {
                     return alert('❌ 数据校验失败：存在损坏的任务数据，导入已取消');
@@ -1418,13 +1439,11 @@
 
             if (!confirm(`即将导入 ${importedTasks.length} 个任务（含子任务），并覆盖当前全部本地数据与排序。\n\n建议先点击"导出数据到本地文件"备份当前数据。\n\n确定要导入吗？`)) return;
 
-            // 导入前自动留一份回滚备份
             try {
                 const current = localStorage.getItem(STORAGE_KEY);
                 if (current) localStorage.setItem('PlanetLocalBackupBeforeImport', current);
             } catch (e) {}
 
-            // 修复 ID 缺失 / 冲突
             fixImportedIds(importedTasks);
 
             tasks = importedTasks;
@@ -1443,9 +1462,9 @@
             localStorage.setItem('PetitPlanetGroupLocks', JSON.stringify(groupLocks));
             localStorage.setItem('PetitPlanetGlobalLock', JSON.stringify(isGlobalSortLocked));
 
-            patchData();     // 补齐缺失字段、内置任务
-            checkResets();   // 处理过期刷新
-            saveData();      // 写入本地（若开启自动同步则会上云）
+            patchData();     
+            checkResets();   
+            saveData();      
             render();
 
             const statusBox = document.getElementById('localStatus');
@@ -1456,7 +1475,6 @@
             alert('✅ 导入成功！数据已恢复。');
         }
 
-        // 修复导入数据中的 ID 缺失 / 重复问题
         function fixImportedIds(list) {
             const used = new Set();
             const genId = () => {
