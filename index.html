@@ -329,11 +329,11 @@
         </div>
     </div>
 
-    <!-- 升级版云同步弹窗 -->
+    <!-- 云同步弹窗 -->
     <div id="cloudModal" class="modal cloud-modal">
         <div class="modal-content" style="max-width: 400px; padding: 0; overflow: hidden;">
             <div style="background: #2c3e50; color: white; padding: 16px; text-align: center;">
-                <h3 style="margin: 0;">☁️ 备份、云备份、云同步</h3>
+                <h3 style="margin: 0;">☁️ 云端同步</h3>
             </div>
             
             <div style="padding: 16px;">
@@ -379,13 +379,6 @@
                     <button class="btn-sync" style="background:#e8f5e9; color:#2e7d32; border:1px solid #c8e6c9;" onclick="cloudDownload()">
                         📥 从云端恢复数据 (覆盖本地)
                     </button>
-                    <button class="btn-sync" style="background:#f5f5f5; color:#333; border:1px solid #e0e0e0;" onclick="downloadLocalFile()">
-                        💾 导出数据到本地文件 (备用)
-                    </button>
-                    <!-- ✅ 新增：本地导入 -->
-                    <button class="btn-sync" style="background:#fff8e1; color:#b26a00; border:1px solid #ffe0b2;" onclick="triggerImport()">
-                        📂 从本地文件导入 (覆盖本地)
-                    </button>
                 </div>
                 
                 <div class="cloud-status" id="cloudStatus" style="margin-top:12px;"></div>
@@ -397,7 +390,34 @@
         </div>
     </div>
 
-    <!-- ✅ 新增：隐藏的文件选择框，用于本地导入 -->
+    <!-- 本地备份弹窗 (新增独立弹窗) -->
+    <div id="localBackupModal" class="modal">
+        <div class="modal-content" style="max-width: 400px; padding: 0; overflow: hidden;">
+            <div style="background: #10b981; color: white; padding: 16px; text-align: center;">
+                <h3 style="margin: 0;">💾 本地备份与恢复</h3>
+            </div>
+            <div style="padding: 20px;">
+                <p style="font-size: 13px; color: var(--text-light); margin-bottom: 20px; line-height: 1.5;">
+                    将任务、分类排序、锁定状态等所有数据导出为 JSON 文件并保存在您的设备中。<br>
+                    当数据意外丢失或更换设备时，可通过导入文件来恢复。
+                </p>
+                <div style="display:flex; flex-direction:column; gap:12px;">
+                    <button class="btn-sync" style="background:#f3f4f6; color:#333; border:1px solid #e5e7eb;" onclick="downloadLocalFile()">
+                        💾 导出数据到本地文件
+                    </button>
+                    <button class="btn-sync" style="background:#fff8e1; color:#b26a00; border:1px solid #ffe0b2;" onclick="triggerImport()">
+                        📂 从本地文件导入 (覆盖本地)
+                    </button>
+                </div>
+                <div class="cloud-status" id="localStatus" style="margin-top: 16px;"></div>
+            </div>
+            <div style="padding:12px; background:#fafafa; border-top:1px solid #eee; text-align:center;">
+                <button style="background:none; border:none; color:#666; font-size:14px;" onclick="document.getElementById('localBackupModal').classList.remove('active')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 隐藏的文件选择框 -->
     <input type="file" id="importFile" accept=".json,application/json,text/plain" style="display:none;" onchange="handleImportFile(event)">
 
     <script>
@@ -585,9 +605,8 @@
                         <div class="id-item" onclick="copyText('69D6CURA', this)">星空码: 69D6CURA <span class="copy-icon">📋</span></div>
                     </div>
                     <div class="backup-area">
-                        <button class="btn-backup" onclick="openCloudModal()" style="background:var(--highlight); border-color:var(--primary-dark);">☁️ 云同步与设置</button>
-                        <!-- ✅ 新增：快捷导入按钮 -->
-                        <button class="btn-backup" onclick="triggerImport()">📂 本地导入</button>
+                        <button class="btn-backup" onclick="openCloudModal()" style="background:var(--highlight); border-color:var(--primary-dark);">☁️ 云同步</button>
+                        <button class="btn-backup" onclick="openLocalBackupModal()">💾 本地备份</button>
                     </div>
                 </div>
             `;
@@ -1154,6 +1173,8 @@
             if (toggle) toggle.checked = cloudConfig.autoSync;
         });
 
+        /* ==================== 云同步 ==================== */
+
         function openCloudModal() {
             document.getElementById('cloudModal').classList.add('active');
             document.getElementById('ghToken').value = cloudConfig.token;
@@ -1286,9 +1307,18 @@
             }
         }
 
-        /* ==================== 本地备份：导出 & 导入 ==================== */
+        /* ==================== 本地备份 ==================== */
 
-        // 导出：任务 + 分类排序 + 锁定状态（旧版纯数组备份也仍然支持被导入）
+        function openLocalBackupModal() {
+            document.getElementById('localBackupModal').classList.add('active');
+            const status = document.getElementById('localStatus');
+            if (status) {
+                status.innerText = '';
+                status.className = 'cloud-status';
+            }
+        }
+
+        // 导出：任务 + 分类排序 + 锁定状态
         function downloadLocalFile() {
             const exportData = {
                 app: 'PetitPlanetTasks',
@@ -1309,8 +1339,11 @@
                 a.click();
                 a.remove();
                 setTimeout(() => URL.revokeObjectURL(url), 2000);
-                const box = document.getElementById('cloudStatus');
-                if (box) updateCloudStatus('✅ 已导出到本地文件', 'success');
+                const box = document.getElementById('localStatus');
+                if (box) {
+                    box.innerText = '✅ 已导出到本地文件';
+                    box.className = 'cloud-status success';
+                }
             } catch (e) {
                 alert('❌ 导出失败：' + e.message);
             }
@@ -1415,7 +1448,11 @@
             saveData();      // 写入本地（若开启自动同步则会上云）
             render();
 
-            updateCloudStatus(`✅ 导入成功，共 ${tasks.length} 个任务`, 'success');
+            const statusBox = document.getElementById('localStatus');
+            if (statusBox) {
+                statusBox.innerText = `✅ 导入成功，共 ${tasks.length} 个任务`;
+                statusBox.className = 'cloud-status success';
+            }
             alert('✅ 导入成功！数据已恢复。');
         }
 
