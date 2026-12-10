@@ -4,8 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
     <title>星布谷地日常助手</title>
-    <script src="./Sortable.min.js"></script>
     <link rel="manifest" href="./manifest.json" />
+    <script src="./Sortable.min.js"></script>
     <style>
         :root {
             --primary: #d4a373;
@@ -33,21 +33,13 @@
         .page { display: none; padding: 16px; }
         .page.active { display: block; }
         
-        /* 独立置顶分区 */
         .pinned-section {
-            background: #fffdf9;
-            border: 2px dashed #eaddc5;
-            border-radius: 16px;
-            padding: 12px;
-            margin-bottom: 20px;
+            background: #fffdf9; border: 2px dashed #eaddc5;
+            border-radius: 16px; padding: 12px; margin-bottom: 20px;
         }
         .section-title { font-size: 13px; color: var(--primary); font-weight: bold; margin-bottom: 12px; text-align: center; }
         
-        /* 全局分类锁 */
-        .global-lock-bar {
-            display: flex; justify-content: center; align-items: center;
-            margin-bottom: 16px;
-        }
+        .global-lock-bar { display: flex; justify-content: center; align-items: center; margin-bottom: 16px; }
         .btn-global-lock {
             background: #fff; border: 1px solid var(--border); color: var(--text-light);
             padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: bold;
@@ -74,18 +66,9 @@
         }
         .icon-btn.locked { color: var(--danger); border-color: #fca5a5; background: #fef2f2; }
         
-        .drag-handle-group {
-            color: var(--primary); font-size: 16px; font-weight: bold;
-            cursor: grab; padding: 0 4px; touch-action: none;
-        }
-        .drag-handle {
-            color: #ccc; font-size: 18px; font-weight: bold;
-            cursor: grab; padding: 0 2px; touch-action: none;
-        }
-        .sub-drag-handle {
-            color: #e5e7eb; font-size: 14px; font-weight: bold;
-            cursor: grab; padding: 0 2px; margin-right: 2px; touch-action: none;
-        }
+        .drag-handle-group { color: var(--primary); font-size: 16px; font-weight: bold; cursor: grab; padding: 0 4px; touch-action: none; }
+        .drag-handle { color: #ccc; font-size: 18px; font-weight: bold; cursor: grab; padding: 0 2px; touch-action: none; }
+        .sub-drag-handle { color: #e5e7eb; font-size: 14px; font-weight: bold; cursor: grab; padding: 0 2px; margin-right: 2px; touch-action: none; }
 
         .add-btn-in-group {
             background: #fff; border: 1px solid var(--primary); color: var(--primary-dark);
@@ -220,7 +203,6 @@
         .timer-unit { font-size: 14px; color: var(--text-light); }
         .timer-preview { text-align: center; font-size: 14px; color: var(--primary-dark); font-weight: bold; margin-bottom: 16px; background: #fdfaf6; padding: 10px; border-radius: 8px; }
 
-        /* 云同步专属样式 */
         .cloud-modal .input-group { margin-bottom: 12px; }
         .cloud-status { font-size: 12px; text-align: center; margin-top: 10px; color: var(--text-light); }
         .cloud-status.success { color: var(--success); }
@@ -228,7 +210,6 @@
         .btn-sync { background: #6366f1; color: white; padding: 10px; border-radius: 8px; border: none; font-weight: bold; width: 100%; margin-bottom: 8px; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px;}
         .btn-sync:active { background: #4f46e5; }
         
-        /* 开关样式 */
         .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
         .switch input { opacity: 0; width: 0; height: 0; }
         .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; }
@@ -344,21 +325,6 @@
             <div class="modal-actions">
                 <button class="btn-text btn-cancel" onclick="document.getElementById('timerModal').classList.remove('active')">取消</button>
                 <button class="btn-text btn-save" onclick="startTimer()">开始计时</button>
-            </div>
-        </div>
-    </div>
-
-    <!-- 文本导入数据弹窗 (原有的) -->
-    <div id="importModal" class="modal">
-        <div class="modal-content">
-            <h3 style="margin-bottom: 20px; text-align: center;">粘贴导入数据</h3>
-            <div class="input-group">
-                <label>请粘贴之前复制的备份代码：</label>
-                <textarea id="importText" placeholder="在此处长按粘贴..."></textarea>
-            </div>
-            <div class="modal-actions">
-                <button class="btn-text btn-cancel" onclick="document.getElementById('importModal').classList.remove('active')">取消</button>
-                <button class="btn-text btn-save" onclick="confirmImport()">确认导入</button>
             </div>
         </div>
     </div>
@@ -546,7 +512,7 @@
                 if(list.sortableTaskInstance) list.sortableTaskInstance.destroy();
                 
                 let groupName = list.getAttribute('data-group') || '';
-                let isSortLocked = groupLocks[groupName]?.sort;
+                let isSortLocked = groupLocks[groupName] ? groupLocks[groupName].sort : false;
 
                 list.sortableTaskInstance = new Sortable(list, {
                     handle: '.drag-handle', 
@@ -578,7 +544,7 @@
                 let parentId = parseInt(list.getAttribute('data-parent-id'));
                 let parentTask = tasks.find(t => t.id === parentId);
                 let groupName = parentTask ? (parentTask.group || '无分类') : '';
-                let isSortLocked = groupLocks[groupName]?.sort;
+                let isSortLocked = groupLocks[groupName] ? groupLocks[groupName].sort : false;
 
                 list.sortableSubInstance = new Sortable(list, {
                     handle: '.sub-drag-handle',
@@ -599,21 +565,6 @@
                     }
                 });
             });
-        }
-
-        // 文本导入导出（保留原有的以便不测之需）
-        function exportData() { copyText(JSON.stringify(tasks), event.currentTarget); alert('备份数据已复制！'); }
-        function openImportModal() { document.getElementById('importModal').classList.add('active'); document.getElementById('importText').value = ''; }
-        function confirmImport() {
-            const val = document.getElementById('importText').value.trim();
-            if (!val) return alert('请先粘贴数据');
-            try {
-                const parsedData = JSON.parse(val);
-                if (Array.isArray(parsedData)) {
-                    tasks = parsedData; patchData(); saveData(); 
-                    document.getElementById('importModal').classList.remove('active'); render(); alert('导入成功！');
-                } else alert('数据格式不正确');
-            } catch (e) { alert('数据解析失败'); }
         }
 
         function renderAuthorInfo() {
@@ -739,8 +690,8 @@
                 
                 if (todoTasks.length > 0 || groupName === '无分类') {
                     const displayName = groupName === '无分类' ? '未分类任务' : groupName;
-                    const lockS = groupLocks[groupName]?.sort;
-                    const lockE = groupLocks[groupName]?.edit;
+                    const lockS = groupLocks[groupName] ? groupLocks[groupName].sort : false;
+                    const lockE = groupLocks[groupName] ? groupLocks[groupName].edit : false;
                     const sortIcon = lockS ? '🌰' : '☁️';
                     const editIcon = lockE ? '🌰' : '☁️';
                     
@@ -796,7 +747,7 @@
             const isDone = isTaskDone(task);
             const highlightClass = task.syncAction ? 'sync-highlight' : '';
             const gName = task.group || '无分类';
-            const isGroupEditLocked = groupLocks[gName]?.edit;
+            const isGroupEditLocked = groupLocks[gName] ? groupLocks[gName].edit : false;
             const isPinnedTask = task.isPinned;
             
             let resetText = '';
@@ -834,7 +785,7 @@
                     return `
                         <div class="sub-task-row ${stDone?'done':''}" data-id="${st.id}">
                             <div class="sub-name ${canEdit ? 'editable' : ''}" ${editClick}>
-                                <div>${(!stDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="sub-drag-handle">☰</span>' : ''} ${st.name}</div>
+                                <div>${(!stDone && !(groupLocks[gName] && groupLocks[gName].sort) && !isPinnedTask) ? '<span class="sub-drag-handle">☰</span>' : ''} ${st.name}</div>
                                 ${subRemark}
                             </div>
                             <div class="controls">
@@ -848,7 +799,7 @@
                     <div class="parent-card ${isDone?'done':''}" data-id="${task.id}">
                         <div class="parent-header">
                             <div class="parent-title ${nameClass}" ${editClick}>
-                                ${(!isDone && !groupLocks[gName]?.sort && !isPinnedTask && task.name !== '每周聚会') ? '<span class="drag-handle">☰</span>' : ''} 📁 ${task.name}
+                                ${(!isDone && !(groupLocks[gName] && groupLocks[gName].sort) && !isPinnedTask && task.name !== '每周聚会') ? '<span class="drag-handle">☰</span>' : ''} 📁 ${task.name}
                             </div>
                             <div style="display:flex; align-items:center; gap:4px;">
                                 ${!isDone ? `<div class="reset-info" style="margin-left:8px;">${resetText}</div>` : '<span class="done-text">全通 ✓</span>'}
@@ -877,7 +828,7 @@
                 return `
                     <div class="task-card timer-card ${isDone ? 'done' : ''}" data-id="${task.id}">
                         <div class="task-info" style="display:flex; align-items:center;">
-                            ${(!isDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
+                            ${(!isDone && !(groupLocks[gName] && groupLocks[gName].sort) && !isPinnedTask) ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
                             <div style="flex:1;">
                                 <div class="task-name ${nameClass}">${task.name}</div>
                                 ${remarkHtml}
@@ -891,7 +842,7 @@
                 `;
             }
             else {
-                let showHandle = !isDone && !groupLocks[gName]?.sort && !isPinnedTask;
+                let showHandle = !isDone && !(groupLocks[gName] && groupLocks[gName].sort) && !isPinnedTask;
                 if (task.name === '每周聚会') showHandle = false;
 
                 return `
@@ -1186,9 +1137,6 @@
             saveData(); closeModal(); render();
         }
 
-        // ==========================================
-        // ☁️ GitHub Gist 云同步模块
-        // ==========================================
         let cloudConfig = JSON.parse(localStorage.getItem('PlanetCloudConfig')) || { token: '', gistId: '', autoSync: false };
         let syncTimer = null;
 
@@ -1246,6 +1194,13 @@
             }
             if (!isSilent) updateCloudStatus('正在打包上传...', '');
             try {
+                const syncData = {
+                    tasks: tasks,
+                    groupOrder: groupOrder,
+                    groupLocks: groupLocks,
+                    isGlobalSortLocked: isGlobalSortLocked
+                };
+
                 const res = await fetch(`https://api.github.com/gists/${cloudConfig.gistId}`, {
                     method: 'PATCH',
                     headers: {
@@ -1255,7 +1210,7 @@
                     },
                     body: JSON.stringify({
                         files: {
-                            'planettasks.json': { content: JSON.stringify(tasks) }
+                            'planettasks.json': { content: JSON.stringify(syncData) } 
                         }
                     })
                 });
@@ -1276,7 +1231,7 @@
 
         async function cloudDownload() {
             if (!cloudConfig.token || !cloudConfig.gistId) return updateCloudStatus('请先保存配置', 'error');
-            if (!confirm('⚠️ 警告：从云端拉取将覆盖你手机上的当前数据！\n\n（当前数据会自动备份到本地历史，可联系我找回）\n\n确定要拉取吗？')) return;
+            if (!confirm('⚠️ 警告：从云端拉取将覆盖你手机上的当前数据！\n\n确定要拉取吗？')) return;
 
             updateCloudStatus('正在从云端拉取...', '');
             try {
@@ -1287,17 +1242,30 @@
                 
                 if (res.ok) {
                     const data = await res.json();
-                    const content = data.files['planettasks.json']?.content;
+                    const content = data.files['planettasks.json'] ? data.files['planettasks.json'].content : null;
                     if (!content) return updateCloudStatus('❌ 云端数据为空', 'error');
                     
                     const parsedData = JSON.parse(content);
-                    if (Array.isArray(parsedData) && parsedData.length > 0) {
-                        localStorage.setItem('PlanetLocalBackup', JSON.stringify(tasks)); 
+                    
+                    if (Array.isArray(parsedData)) {
                         tasks = parsedData;
-                        patchData();
-                        saveData();
-                        render();
-                        updateCloudStatus(`✅ 拉取成功，已覆盖！`, 'success');
+                    } else if (parsedData.tasks) {
+                        tasks = parsedData.tasks;
+                        groupOrder = parsedData.groupOrder || groupOrder;
+                        groupLocks = parsedData.groupLocks || groupLocks;
+                        isGlobalSortLocked = parsedData.isGlobalSortLocked || false;
+                        
+                        localStorage.setItem('PetitPlanetGroupOrder_v12', JSON.stringify(groupOrder));
+                        localStorage.setItem('PetitPlanetGroupLocks', JSON.stringify(groupLocks));
+                        localStorage.setItem('PetitPlanetGlobalLock', JSON.stringify(isGlobalSortLocked));
+                    }
+
+                    if (tasks.length > 0) {
+                        localStorage.setItem('PlanetLocalBackup', JSON.stringify(tasks)); 
+                        patchData(); 
+                        saveData();  
+                        render();    
+                        updateCloudStatus(`✅ 拉取成功，数据与排序已完全同步！`, 'success');
                     } else {
                         updateCloudStatus('❌ 云端数据格式错误', 'error');
                     }
@@ -1333,7 +1301,5 @@
             navigator.serviceWorker.register('./sw.js')
         }
     </script>
-</body>
-</html>
 </body>
 </html>
