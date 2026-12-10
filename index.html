@@ -382,6 +382,10 @@
                     <button class="btn-sync" style="background:#f5f5f5; color:#333; border:1px solid #e0e0e0;" onclick="downloadLocalFile()">
                         💾 导出数据到本地文件 (备用)
                     </button>
+                    <!-- ✅ 新增：本地导入 -->
+                    <button class="btn-sync" style="background:#fff8e1; color:#b26a00; border:1px solid #ffe0b2;" onclick="triggerImport()">
+                        📂 从本地文件导入 (覆盖本地)
+                    </button>
                 </div>
                 
                 <div class="cloud-status" id="cloudStatus" style="margin-top:12px;"></div>
@@ -392,6 +396,9 @@
             </div>
         </div>
     </div>
+
+    <!-- ✅ 新增：隐藏的文件选择框，用于本地导入 -->
+    <input type="file" id="importFile" accept=".json,application/json,text/plain" style="display:none;" onchange="handleImportFile(event)">
 
     <script>
         const STORAGE_KEY = 'PetitPlanetTasks_Final_v12'; 
@@ -579,6 +586,8 @@
                     </div>
                     <div class="backup-area">
                         <button class="btn-backup" onclick="openCloudModal()" style="background:var(--highlight); border-color:var(--primary-dark);">☁️ 云同步与设置</button>
+                        <!-- ✅ 新增：快捷导入按钮 -->
+                        <button class="btn-backup" onclick="triggerImport()">📂 本地导入</button>
                     </div>
                 </div>
             `;
@@ -1277,14 +1286,157 @@
             }
         }
 
+        /* ==================== 本地备份：导出 & 导入 ==================== */
+
+        // 导出：任务 + 分类排序 + 锁定状态（旧版纯数组备份也仍然支持被导入）
         function downloadLocalFile() {
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(tasks));
-            const downloadAnchorNode = document.createElement('a');
-            downloadAnchorNode.setAttribute("href",     dataStr);
-            downloadAnchorNode.setAttribute("download", "星布谷地备份_" + new Date().toLocaleDateString() + ".json");
-            document.body.appendChild(downloadAnchorNode);
-            downloadAnchorNode.click();
-            downloadAnchorNode.remove();
+            const exportData = {
+                app: 'PetitPlanetTasks',
+                version: 2,
+                exportAt: new Date().toISOString(),
+                tasks: tasks,
+                groupOrder: groupOrder,
+                groupLocks: groupLocks,
+                isGlobalSortLocked: isGlobalSortLocked
+            };
+            try {
+                const blob = new Blob([JSON.stringify(exportData, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = '星布谷地备份_' + new Date().toISOString().slice(0, 10) + '.json';
+                document.body.appendChild(a);
+                a.click();
+                a.remove();
+                setTimeout(() => URL.revokeObjectURL(url), 2000);
+                const box = document.getElementById('cloudStatus');
+                if (box) updateCloudStatus('✅ 已导出到本地文件', 'success');
+            } catch (e) {
+                alert('❌ 导出失败：' + e.message);
+            }
+        }
+
+        // 触发文件选择
+        function triggerImport() {
+            const input = document.getElementById('importFile');
+            if (!input) return alert('导入组件未就绪，请刷新页面重试');
+            input.value = ''; // 允许重复选择同一个文件
+            input.click();
+        }
+
+        // 读取用户选择的文件
+        function handleImportFile(event) {
+            const file = event.target.files && event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function (e) {
+                let text = String(e.target.result || '');
+                if (text.charCodeAt(0) === 0xFEFF) text = text.slice(1); // 去除 UTF-8 BOM
+                let parsed = null;
+                try {
+                    parsed = JSON.parse(text);
+                } catch (err) {
+                    return alert('❌ 文件解析失败：这不是一个有效的 JSON 备份文件');
+                }
+                applyImportData(parsed);
+            };
+            reader.onerror = function () { alert('❌ 文件读取失败，请重试'); };
+            reader.readAsText(file, 'utf-8');
+        }
+
+        // 校验并应用导入数据
+        function applyImportData(parsed) {
+            let importedTasks = null;
+            let importedGroupOrder = null;
+            let importedGroupLocks = null;
+            let importedGlobalLock = null;
+
+            if (Array.isArray(parsed)) {
+                // 旧版备份：纯任务数组
+                importedTasks = parsed;
+            } else if (parsed && Array.isArray(parsed.tasks)) {
+                // 新版备份 / 云同步数据：完整结构
+                importedTasks = parsed.tasks;
+                importedGroupOrder = parsed.groupOrder;
+                importedGroupLocks = parsed.groupLocks;
+                if (typeof parsed.isGlobalSortLocked === 'boolean') importedGlobalLock = parsed.isGlobalSortLocked;
+            } else {
+                return alert('❌ 数据格式错误：无法识别该备份文件');
+            }
+
+            if (importedTasks.length === 0) return alert('❌ 备份文件中没有任何任务数据');
+
+            // 结构校验
+            for (const t of importedTasks) {
+                if (!t || typeof t !== 'object' || typeof t.name !== 'string' || !t.name.trim()) {
+                    return alert('❌ 数据校验失败：存在损坏的任务数据，导入已取消');
+                }
+                if (t.subTasks !== undefined) {
+                    if (!Array.isArray(t.subTasks)) {
+                        return alert(`❌ 数据校验失败：任务「${t.name}」的子任务数据异常，导入已取消`);
+                    }
+                    for (const st of t.subTasks) {
+                        if (!st || typeof st !== 'object' || typeof st.name !== 'string') {
+                            return alert(`❌ 数据校验失败：任务「${t.name}」中存在损坏的子任务，导入已取消`);
+                        }
+                    }
+                }
+            }
+
+            if (!confirm(`即将导入 ${importedTasks.length} 个任务（含子任务），并覆盖当前全部本地数据与排序。\n\n建议先点击"导出数据到本地文件"备份当前数据。\n\n确定要导入吗？`)) return;
+
+            // 导入前自动留一份回滚备份
+            try {
+                const current = localStorage.getItem(STORAGE_KEY);
+                if (current) localStorage.setItem('PlanetLocalBackupBeforeImport', current);
+            } catch (e) {}
+
+            // 修复 ID 缺失 / 冲突
+            fixImportedIds(importedTasks);
+
+            tasks = importedTasks;
+
+            if (Array.isArray(importedGroupOrder) && importedGroupOrder.length > 0) {
+                groupOrder = importedGroupOrder.filter(g => typeof g === 'string');
+            }
+            if (importedGroupLocks && typeof importedGroupLocks === 'object' && !Array.isArray(importedGroupLocks)) {
+                groupLocks = importedGroupLocks;
+            }
+            if (typeof importedGlobalLock === 'boolean') {
+                isGlobalSortLocked = importedGlobalLock;
+            }
+
+            localStorage.setItem('PetitPlanetGroupOrder_v12', JSON.stringify(groupOrder));
+            localStorage.setItem('PetitPlanetGroupLocks', JSON.stringify(groupLocks));
+            localStorage.setItem('PetitPlanetGlobalLock', JSON.stringify(isGlobalSortLocked));
+
+            patchData();     // 补齐缺失字段、内置任务
+            checkResets();   // 处理过期刷新
+            saveData();      // 写入本地（若开启自动同步则会上云）
+            render();
+
+            updateCloudStatus(`✅ 导入成功，共 ${tasks.length} 个任务`, 'success');
+            alert('✅ 导入成功！数据已恢复。');
+        }
+
+        // 修复导入数据中的 ID 缺失 / 重复问题
+        function fixImportedIds(list) {
+            const used = new Set();
+            const genId = () => {
+                let id;
+                do { id = Date.now() + Math.floor(Math.random() * 100000); } while (used.has(id));
+                return id;
+            };
+            list.forEach(t => {
+                if (typeof t.id !== 'number' || !isFinite(t.id) || used.has(t.id)) t.id = genId();
+                used.add(t.id);
+                if (Array.isArray(t.subTasks)) {
+                    t.subTasks.forEach(st => {
+                        if (typeof st.id !== 'number' || !isFinite(st.id) || used.has(st.id)) st.id = genId();
+                        used.add(st.id);
+                    });
+                }
+            });
         }
 
         function saveData() { 
