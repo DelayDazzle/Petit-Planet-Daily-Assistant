@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-    <title>星布谷地日常助手 v12</title>
+    <title>星布谷地日常助手</title>
     <script src="./Sortable.min.js"></script>
     <link rel="manifest" href="./manifest.json" />
     <style>
@@ -110,7 +110,7 @@
         .task-name { font-size: 16px; font-weight: 500; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;}
         .task-name.editable::after { content: '✎'; font-size: 12px; color: #cbd5e1; }
         .task-progress { font-size: 13px; color: var(--text-light); }
-        /* 备注样式 */
+        
         .task-remark-title { font-weight: bold; color: #b5a28e; margin-right: 4px; }
         .task-remark { font-size: 12px; color: #a8a29e; margin-top: 4px; line-height: 1.3; }
         .reset-info { font-size: 11px; color: #a8a29e; margin-top: 4px; }
@@ -127,7 +127,7 @@
         .parent-title.editable::after { content: '✎'; font-size: 12px; color: #cbd5e1; }
         .sub-task-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; }
         .sub-task-row.done .sub-name { text-decoration: line-through; color: var(--text-light); }
-        .sub-name { font-size: 14px; font-weight: 500; cursor: pointer; flex: 1; display: flex; align-items: center; }
+        .sub-name { font-size: 14px; font-weight: 500; cursor: pointer; flex: 1; display: flex; flex-direction: column; align-items: flex-start;}
         .sub-name.editable::after { content: '✎'; font-size: 10px; color: #cbd5e1; }
 
         .controls { display: flex; align-items: center; gap: 8px; }
@@ -175,9 +175,13 @@
         #subTaskArea { display: none; margin-bottom: 16px; border: 1px dashed var(--primary); padding: 12px; border-radius: 8px; background: #fdfaf6;}
         #subTaskArea.active { display: block; }
         .sub-input-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center;}
-        .sub-input-row input { flex: 1; padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; outline: none;}
-        .sub-input-row input.num { width: 60px; flex: none; }
-        .btn-remove-sub { background: #fee2e2; color: #ef4444; border: none; border-radius: 6px; padding: 8px; font-size: 12px; cursor: pointer;}
+        .sub-input-left { flex: 1; display: flex; flex-direction: column; gap: 6px;}
+        .sub-input-row input { padding: 8px; border: 1px solid var(--border); border-radius: 6px; font-size: 14px; outline: none;}
+        .sub-input-row input.num { width: 60px; flex: none; padding: 8px 4px; text-align: center;}
+        .sub-remark-row { display: flex; gap: 6px; }
+        .sub-remark-row input.sub-r-title { width: 60px; flex: none; text-align: center; padding: 6px; font-size: 12px;}
+        .sub-remark-row input.sub-r-content { flex: 1; padding: 6px; font-size: 12px;}
+        .btn-remove-sub { background: #fee2e2; color: #ef4444; border: none; border-radius: 6px; padding: 8px; font-size: 12px; cursor: pointer; height: 38px;}
         .btn-add-sub { background: #f5efe6; color: var(--primary-dark); border: none; border-radius: 6px; padding: 8px; width: 100%; font-size: 14px; font-weight: bold; cursor: pointer; margin-top: 4px;}
         
         .checkbox-group { display: flex; align-items: center; gap: 8px; margin-bottom: 16px;}
@@ -207,7 +211,7 @@
         .id-item:active { background: #f0e6d2; transform: scale(0.98); }
         .copy-icon { font-size: 12px; color: var(--primary); }
 
-        .backup-area { border-top: 1px dashed var(--border); padding-top: 16px; display: flex; gap: 10px; justify-content: center;}
+        .backup-area { border-top: 1px dashed var(--border); padding-top: 16px; display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;}
         .btn-backup { background: #fff; border: 1px solid var(--primary); color: var(--primary-dark); padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: bold; cursor: pointer;}
         .btn-backup:active { background: #f5efe6; }
 
@@ -215,6 +219,24 @@
         .timer-input-row input { flex: 1; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 18px; text-align: center; outline: none; }
         .timer-unit { font-size: 14px; color: var(--text-light); }
         .timer-preview { text-align: center; font-size: 14px; color: var(--primary-dark); font-weight: bold; margin-bottom: 16px; background: #fdfaf6; padding: 10px; border-radius: 8px; }
+
+        /* 云同步专属样式 */
+        .cloud-modal .input-group { margin-bottom: 12px; }
+        .cloud-status { font-size: 12px; text-align: center; margin-top: 10px; color: var(--text-light); }
+        .cloud-status.success { color: var(--success); }
+        .cloud-status.error { color: var(--danger); }
+        .btn-sync { background: #6366f1; color: white; padding: 10px; border-radius: 8px; border: none; font-weight: bold; width: 100%; margin-bottom: 8px; cursor: pointer; display: flex; justify-content: center; align-items: center; gap: 6px;}
+        .btn-sync:active { background: #4f46e5; }
+        
+        /* 开关样式 */
+        .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; }
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(20px); }
+        .slider.round { border-radius: 24px; }
+        .slider.round:before { border-radius: 50%; }
     </style>
 </head>
 <body>
@@ -247,7 +269,6 @@
                 <input type="text" id="inputName" placeholder="如：云果、流星">
             </div>
             
-            <!-- 备注升级为标题+内容 -->
             <div class="row" style="margin-bottom: 16px;">
                 <div class="input-group" style="flex: 0 0 80px; margin-bottom: 0;">
                     <label>备注标题</label>
@@ -327,10 +348,10 @@
         </div>
     </div>
 
-    <!-- 导入数据弹窗 -->
+    <!-- 文本导入数据弹窗 (原有的) -->
     <div id="importModal" class="modal">
         <div class="modal-content">
-            <h3 style="margin-bottom: 20px; text-align: center;">导入备份数据</h3>
+            <h3 style="margin-bottom: 20px; text-align: center;">粘贴导入数据</h3>
             <div class="input-group">
                 <label>请粘贴之前复制的备份代码：</label>
                 <textarea id="importText" placeholder="在此处长按粘贴..."></textarea>
@@ -342,8 +363,71 @@
         </div>
     </div>
 
+    <!-- 升级版云同步弹窗 -->
+    <div id="cloudModal" class="modal cloud-modal">
+        <div class="modal-content" style="max-width: 400px; padding: 0; overflow: hidden;">
+            <div style="background: #2c3e50; color: white; padding: 16px; text-align: center;">
+                <h3 style="margin: 0;">☁️ 备份、云备份、云同步</h3>
+            </div>
+            
+            <div style="padding: 16px;">
+                <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #eee; padding-bottom:12px; margin-bottom:12px;">
+                    <div>
+                        <div style="font-weight:bold; font-size:15px;">云连接类型</div>
+                        <div style="font-size:12px; color:#888;" id="cloudStatusText">GitHub Gist (私人)</div>
+                    </div>
+                    <div style="font-size:20px;">🐙</div>
+                </div>
+
+                <div style="background:#f8f9fa; padding:12px; border-radius:8px; margin-bottom:16px;">
+                    <div class="input-group" style="margin-bottom: 8px;">
+                        <label style="font-size:12px;">GitHub Token (PAT)</label>
+                        <input type="password" id="ghToken" placeholder="ghp_..." style="padding:8px; font-size:13px;">
+                    </div>
+                    <div class="input-group" style="margin-bottom: 0;">
+                        <label style="font-size:12px;">Gist ID (保险箱)</label>
+                        <input type="text" id="ghGistId" placeholder="如：1234567890abcdef" style="padding:8px; font-size:13px;">
+                    </div>
+                    <button onclick="saveCloudConfig()" style="width:100%; margin-top:8px; padding:6px; font-size:12px; border-radius:6px; border:1px solid #ccc; background:#fff;">保存配置</button>
+                </div>
+
+                <div style="display:flex; align-items:center; justify-content:space-between; border-bottom:1px solid #eee; padding-bottom:12px; margin-bottom:12px;">
+                    <div>
+                        <div style="font-weight:bold; font-size:14px;">云同步</div>
+                        <div style="font-size:11px; color:#888;">修改任务后自动上传至云端</div>
+                    </div>
+                    <label class="switch">
+                        <input type="checkbox" id="autoSyncToggle" onchange="toggleAutoSync()">
+                        <span class="slider round"></span>
+                    </label>
+                </div>
+
+                <div style="font-size:12px; color:#888; margin-bottom:16px;">
+                    * 如果开启，每次打卡变更后，停顿 3 秒会自动上传。
+                </div>
+
+                <div style="display:flex; flex-direction:column; gap:8px;">
+                    <button class="btn-sync" style="background:#e3f2fd; color:#1976d2; border:1px solid #bbdefb;" onclick="cloudUpload()">
+                        📤 立即备份到云端
+                    </button>
+                    <button class="btn-sync" style="background:#e8f5e9; color:#2e7d32; border:1px solid #c8e6c9;" onclick="cloudDownload()">
+                        📥 从云端恢复数据 (覆盖本地)
+                    </button>
+                    <button class="btn-sync" style="background:#f5f5f5; color:#333; border:1px solid #e0e0e0;" onclick="downloadLocalFile()">
+                        💾 导出数据到本地文件 (备用)
+                    </button>
+                </div>
+                
+                <div class="cloud-status" id="cloudStatus" style="margin-top:12px;"></div>
+            </div>
+
+            <div style="padding:12px; background:#fafafa; border-top:1px solid #eee; text-align:center;">
+                <button style="background:none; border:none; color:#666; font-size:14px;" onclick="document.getElementById('cloudModal').classList.remove('active')">关闭</button>
+            </div>
+        </div>
+    </div>
+
     <script>
-        // 版本号升级到 v12
         const STORAGE_KEY = 'PetitPlanetTasks_Final_v12'; 
         let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY));
         let groupOrder = JSON.parse(localStorage.getItem('PetitPlanetGroupOrder_v12')) || ['友邻', '采集', '冬季日常', '无分类'];
@@ -370,9 +454,6 @@
 
         function patchData() {
             let changed = false;
-            let filteredTasks = tasks.filter(t => t.name !== '星海旅行' && t.name !== '星锚数量');
-            if (filteredTasks.length !== tasks.length) { tasks = filteredTasks; changed = true; }
-
             let miyoushe = tasks.find(t => t.name === '米游社每日签到');
             if (!miyoushe) { tasks.push({ id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true, stayInTodo: true }); changed = true; } 
             else { miyoushe.isFixed = true; miyoushe.group = ''; miyoushe.isPinned = true; miyoushe.stayInTodo = true; }
@@ -400,19 +481,14 @@
             else { wanxiang.group = ''; wanxiang.remarkTitle = '注：'; wanxiang.remark = ''; }
 
             let kuangshi = tasks.find(t => t.name === '矿石');
-            if (kuangshi) { 
-                kuangshi.remarkTitle = '注：';
-                kuangshi.remark = '上限为5~10个，视自己每日刷新数量的情况决定'; 
-            }
+            if (kuangshi) { kuangshi.remarkTitle = '注：'; kuangshi.remark = '上限为5~10个，视自己每日刷新数量的情况决定'; }
             
             let yunguo = tasks.find(t => t.name === '云果');
             if (yunguo) yunguo.group = '友邻';
 
-            // 升级旧数据：如果没有 remarkTitle 就默认加上，并将旧的 remark 保留
             tasks.forEach(t => {
                 if (t.remarkTitle === undefined) { t.remarkTitle = '注：'; changed = true; }
                 if (t.remark === undefined) { t.remark = ''; changed = true; }
-                
                 if (t.subTasks) {
                     t.subTasks.forEach(st => {
                         if (st.remarkTitle === undefined) { st.remarkTitle = '注：'; changed = true; }
@@ -525,6 +601,7 @@
             });
         }
 
+        // 文本导入导出（保留原有的以便不测之需）
         function exportData() { copyText(JSON.stringify(tasks), event.currentTarget); alert('备份数据已复制！'); }
         function openImportModal() { document.getElementById('importModal').classList.add('active'); document.getElementById('importText').value = ''; }
         function confirmImport() {
@@ -550,8 +627,7 @@
                         <div class="id-item" onclick="copyText('69D6CURA', this)">星空码: 69D6CURA <span class="copy-icon">📋</span></div>
                     </div>
                     <div class="backup-area">
-                        <button class="btn-backup" onclick="exportData()">📤 导出备份</button>
-                        <button class="btn-backup" onclick="openImportModal()">📥 导入数据</button>
+                        <button class="btn-backup" onclick="openCloudModal()" style="background:var(--highlight); border-color:var(--primary-dark);">☁️ 云同步与设置</button>
                     </div>
                 </div>
             `;
@@ -622,7 +698,6 @@
                 groupedTasks[g].push(task);
             });
 
-            // 一、全局置顶区
             let pinnedTasks = tasks.filter(t => t.isPinned);
             let pinnedHtml = `
                 <div class="pinned-section">
@@ -632,7 +707,6 @@
             `;
             todoContainer.innerHTML += pinnedHtml;
 
-            // 二、全局分类排序锁
             let lockIcon = isGlobalSortLocked ? '🌰' : '☁️';
             todoContainer.innerHTML += `
                 <div class="global-lock-bar">
@@ -642,7 +716,6 @@
                 </div>
             `;
 
-            // 三、普通分类
             for (let g in groupedTasks) {
                 groupedTasks[g] = groupedTasks[g].filter(t => !t.isPinned);
             }
@@ -693,7 +766,6 @@
                 }
             });
 
-            // 四、已完成
             let allDoneTasks = tasks.filter(t => !t.isPinned && isTaskDone(t) && !t.stayInTodo);
             let doneGrouped = {};
             allDoneTasks.forEach(t => {
@@ -743,11 +815,9 @@
             const editClick = canEdit ? `onclick="openModal(${task.id})"` : '';
             const nameClass = canEdit ? 'editable' : '';
             
-            // 渲染备注（带标题）
             let remarkHtml = '';
             if (task.remark && task.remark.trim() !== '') {
                 let rTitle = task.remarkTitle || '注：';
-                // 自动补全冒号
                 if (rTitle && !rTitle.endsWith('：') && !rTitle.endsWith(':')) rTitle += '：';
                 remarkHtml = `<div class="task-remark"><span class="task-remark-title">${rTitle}</span>${task.remark}</div>`;
             }
@@ -763,7 +833,7 @@
                     }
                     return `
                         <div class="sub-task-row ${stDone?'done':''}" data-id="${st.id}">
-                            <div class="sub-name ${canEdit ? 'editable' : ''}" ${editClick} style="display:flex; flex-direction:column; align-items:flex-start;">
+                            <div class="sub-name ${canEdit ? 'editable' : ''}" ${editClick}>
                                 <div>${(!stDone && !groupLocks[gName]?.sort && !isPinnedTask) ? '<span class="sub-drag-handle">☰</span>' : ''} ${st.name}</div>
                                 ${subRemark}
                             </div>
@@ -821,7 +891,6 @@
                 `;
             }
             else {
-                let syncTip = '';
                 let showHandle = !isDone && !groupLocks[gName]?.sort && !isPinnedTask;
                 if (task.name === '每周聚会') showHandle = false;
 
@@ -830,7 +899,7 @@
                         <div class="task-info" style="display:flex; align-items:center;">
                             ${showHandle ? '<span class="drag-handle">☰</span>' : '<span style="width:12px;"></span>'}
                             <div ${editClick} style="flex:1;">
-                                <div class="task-name ${nameClass}">${task.name}${syncTip}</div>
+                                <div class="task-name ${nameClass}">${task.name}</div>
                                 ${remarkHtml}
                                 <div class="task-progress">进度：${task.current} / ${task.max}</div>
                                 ${!isDone ? `<div class="reset-info">${resetText}</div>` : ''}
@@ -943,7 +1012,6 @@
             if (isChecked && document.getElementById('subTaskInputs').children.length === 0) addSubTaskInput();
         }
 
-        // 带标题和内容的子任务输入
         function addSubTaskInput(name = '', max = 1, remarkTitle = '注：', remark = '') {
             const container = document.getElementById('subTaskInputs');
             const div = document.createElement('div');
@@ -1118,14 +1186,154 @@
             saveData(); closeModal(); render();
         }
 
-        function saveData() { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); }
+        // ==========================================
+        // ☁️ GitHub Gist 云同步模块
+        // ==========================================
+        let cloudConfig = JSON.parse(localStorage.getItem('PlanetCloudConfig')) || { token: '', gistId: '', autoSync: false };
+        let syncTimer = null;
+
+        document.addEventListener("DOMContentLoaded", () => {
+            const toggle = document.getElementById('autoSyncToggle');
+            if (toggle) toggle.checked = cloudConfig.autoSync;
+        });
+
+        function openCloudModal() {
+            document.getElementById('cloudModal').classList.add('active');
+            document.getElementById('ghToken').value = cloudConfig.token;
+            document.getElementById('ghGistId').value = cloudConfig.gistId;
+            updateCloudStatus(cloudConfig.token && cloudConfig.gistId ? '已连接' : '请先配置', '');
+        }
+
+        function updateCloudStatus(msg, type) {
+            const el = document.getElementById('cloudStatus');
+            if(!el) return;
+            el.innerText = msg;
+            el.className = 'cloud-status ' + type;
+            if(type === 'success') {
+                document.getElementById('cloudStatusText').innerText = "已连接 (GitHub Gist)";
+            }
+        }
+
+        function saveCloudConfig() {
+            cloudConfig.token = document.getElementById('ghToken').value.trim();
+            cloudConfig.gistId = document.getElementById('ghGistId').value.trim();
+            localStorage.setItem('PlanetCloudConfig', JSON.stringify(cloudConfig));
+            updateCloudStatus('✅ 配置已保存', 'success');
+        }
+
+        function toggleAutoSync() {
+            cloudConfig.autoSync = document.getElementById('autoSyncToggle').checked;
+            localStorage.setItem('PlanetCloudConfig', JSON.stringify(cloudConfig));
+            if (cloudConfig.autoSync) {
+                updateCloudStatus('✅ 自动同步已开启', 'success');
+            } else {
+                updateCloudStatus('⏸️ 自动同步已关闭', '');
+            }
+        }
+
+        function triggerAutoSync() {
+            if (!cloudConfig.autoSync || !cloudConfig.token || !cloudConfig.gistId) return;
+            if (syncTimer) clearTimeout(syncTimer);
+            syncTimer = setTimeout(() => {
+                cloudUpload(true);
+            }, 3000);
+        }
+
+        async function cloudUpload(isSilent = false) {
+            if (!cloudConfig.token || !cloudConfig.gistId) {
+                if (!isSilent) return updateCloudStatus('请先保存配置', 'error');
+                return;
+            }
+            if (!isSilent) updateCloudStatus('正在打包上传...', '');
+            try {
+                const res = await fetch(`https://api.github.com/gists/${cloudConfig.gistId}`, {
+                    method: 'PATCH',
+                    headers: {
+                        'Authorization': `token ${cloudConfig.token}`,
+                        'Accept': 'application/vnd.github.v3+json',
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        files: {
+                            'planettasks.json': { content: JSON.stringify(tasks) }
+                        }
+                    })
+                });
+                
+                if (res.ok) {
+                    if (isSilent) {
+                        updateCloudStatus(`✅ 已自动同步 (${new Date().toLocaleTimeString()})`, 'success');
+                    } else {
+                        updateCloudStatus(`✅ 手动上传成功 (${new Date().toLocaleTimeString()})`, 'success');
+                    }
+                } else {
+                    if (!isSilent) updateCloudStatus('❌ 上传失败，请检查配置', 'error');
+                }
+            } catch (e) {
+                if (!isSilent) updateCloudStatus('❌ 网络错误', 'error');
+            }
+        }
+
+        async function cloudDownload() {
+            if (!cloudConfig.token || !cloudConfig.gistId) return updateCloudStatus('请先保存配置', 'error');
+            if (!confirm('⚠️ 警告：从云端拉取将覆盖你手机上的当前数据！\n\n（当前数据会自动备份到本地历史，可联系我找回）\n\n确定要拉取吗？')) return;
+
+            updateCloudStatus('正在从云端拉取...', '');
+            try {
+                const res = await fetch(`https://api.github.com/gists/${cloudConfig.gistId}`, {
+                    method: 'GET',
+                    headers: { 'Authorization': `token ${cloudConfig.token}` }
+                });
+                
+                if (res.ok) {
+                    const data = await res.json();
+                    const content = data.files['planettasks.json']?.content;
+                    if (!content) return updateCloudStatus('❌ 云端数据为空', 'error');
+                    
+                    const parsedData = JSON.parse(content);
+                    if (Array.isArray(parsedData) && parsedData.length > 0) {
+                        localStorage.setItem('PlanetLocalBackup', JSON.stringify(tasks)); 
+                        tasks = parsedData;
+                        patchData();
+                        saveData();
+                        render();
+                        updateCloudStatus(`✅ 拉取成功，已覆盖！`, 'success');
+                    } else {
+                        updateCloudStatus('❌ 云端数据格式错误', 'error');
+                    }
+                } else {
+                    updateCloudStatus('❌ 拉取失败，请检查 Token', 'error');
+                }
+            } catch (e) {
+                updateCloudStatus('❌ 网络错误', 'error');
+            }
+        }
+
+        function downloadLocalFile() {
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(tasks));
+            const downloadAnchorNode = document.createElement('a');
+            downloadAnchorNode.setAttribute("href",     dataStr);
+            downloadAnchorNode.setAttribute("download", "星布谷地备份_" + new Date().toLocaleDateString() + ".json");
+            document.body.appendChild(downloadAnchorNode);
+            downloadAnchorNode.click();
+            downloadAnchorNode.remove();
+        }
+
+        function saveData() { 
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); 
+            triggerAutoSync(); 
+        }
 
         checkResets(); render(); setInterval(checkResets, 60000);
     </script>
+
+    <!-- Service Worker 离线支持 -->
     <script>
         if (typeof navigator.serviceWorker !== 'undefined') {
             navigator.serviceWorker.register('./sw.js')
         }
     </script>
+</body>
+</html>
 </body>
 </html>
