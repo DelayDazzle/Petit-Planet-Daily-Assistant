@@ -1,0 +1,1450 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>星布谷地日常助手</title>
+    <style>
+        :root {
+            --primary: #d4a373;
+            --primary-dark: #bc8a5f;
+            --bg: #fdfaf6;
+            --card-bg: #ffffff;
+            --text: #3b3b3b;
+            --text-light: #888;
+            --success: #10b981;
+            --danger: #ef4444;
+            --border: #f0e6d2;
+            --highlight: #fef3c7;
+        }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            background-color: var(--bg); color: var(--text); padding-bottom: 150px;
+        }
+        .header {
+            background: var(--card-bg); padding: 12px 16px; text-align: center;
+            font-weight: bold; font-size: 18px; box-shadow: 0 1px 3px rgba(0,0,0,0.05);
+            position: sticky; top: 0; z-index: 10; color: var(--primary-dark);
+        }
+        .page { display: none; padding: 16px; }
+        .page.active { display: block; }
+        
+        .pinned-section {
+            background: #fffdf9; border: 2px dashed #eaddc5;
+            border-radius: 16px; padding: 12px; margin-bottom: 20px;
+        }
+        .section-title { font-size: 13px; color: var(--primary); font-weight: bold; margin-bottom: 12px; text-align: center; }
+        
+        .global-lock-bar { display: flex; justify-content: center; margin-bottom: 16px; }
+        .btn-global-lock {
+            background: #fff; border: 1px solid var(--border); color: var(--text-light);
+            padding: 8px 16px; border-radius: 20px; font-size: 13px; font-weight: bold;
+            cursor: pointer; box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+        .btn-global-lock.locked { color: var(--danger); border-color: var(--danger); background: #fef2f2; }
+
+        .group-container { margin-bottom: 12px; }
+        .group-header {
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 10px 12px; background-color: #f5efe6; border-radius: 8px;
+            margin: 16px 0 8px 0; font-size: 14px; font-weight: bold;
+            color: var(--primary-dark);
+        }
+        .group-header-left { display: flex; align-items: center; gap: 8px; cursor: pointer; flex: 1; }
+        .group-header-right { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+        
+        .icon-btn {
+            font-size: 12px; cursor: pointer; color: #6b7280; 
+            padding: 4px 6px; border-radius: 6px;
+            background: #fff; border: 1px solid #e5e7eb;
+        }
+        .icon-btn.locked { color: var(--danger); border-color: #fca5a5; background: #fef2f2; }
+        
+        .sort-group {
+            display: flex; gap: 2px; background: #fff; border: 1px solid #e5e7eb; border-radius: 6px; padding: 2px;
+        }
+        .sort-btn { font-size: 14px; color: #888; padding: 0 4px; cursor: pointer; user-select: none; }
+        .sort-btn:active { color: var(--primary); }
+
+        .add-btn-in-group {
+            background: #fff; border: 1px solid var(--primary); color: var(--primary-dark);
+            font-size: 12px; padding: 4px 8px; border-radius: 12px; font-weight: bold;
+        }
+        .arrow { font-size: 12px; cursor: pointer; margin-left: 4px;}
+        .group-header.collapsed .arrow { transform: rotate(-90deg); }
+        .task-list, .sub-task-list { overflow: hidden; min-height: 10px; }
+        .task-list.hidden { display: none; }
+
+        .task-card, .parent-card {
+            background: var(--card-bg); border-radius: 12px; padding: 12px 16px; margin-bottom: 12px;
+            box-shadow: 0 2px 6px rgba(212, 163, 115, 0.08); border: 1px solid var(--border);
+            display: flex; justify-content: space-between; align-items: center;
+        }
+        .parent-card { display: block; }
+        
+        .task-info { flex: 1; cursor: pointer; padding-right: 10px;}
+        .task-name { font-size: 16px; font-weight: 500; margin-bottom: 4px; }
+        .task-progress { font-size: 13px; color: var(--text-light); }
+        .task-remark-title { font-weight: bold; color: #b5a28e; margin-right: 4px; }
+        .task-remark { font-size: 12px; color: #a8a29e; margin-top: 4px; }
+        .reset-info { font-size: 11px; color: #a8a29e; margin-top: 4px; }
+        
+        .parent-header {
+            display: flex; justify-content: space-between; align-items: center;
+            border-bottom: 1px dashed var(--border); padding-bottom: 10px; margin-bottom: 10px;
+        }
+        .parent-title { font-size: 16px; font-weight: bold; color: var(--primary-dark);}
+        .sub-task-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px dashed #f5f5f5; }
+        .sub-task-row:last-child { border-bottom: none; }
+        .sub-name { font-size: 14px; font-weight: 500; cursor: pointer; flex: 1; display: flex; flex-direction: column;}
+
+        .controls { display: flex; align-items: center; gap: 8px; }
+        .btn-circle {
+            width: 32px; height: 32px; border-radius: 50%; border: none;
+            background: #f5efe6; color: var(--primary-dark); font-size: 18px; font-weight: bold;
+        }
+        .btn-circle.plus { background: var(--primary); color: white; }
+        .count-display { font-size: 16px; font-weight: bold; min-width: 24px; text-align: center; }
+
+        .task-card.done, .parent-card.done, .sub-task-row.done { opacity: 0.5; background: #fafafa; }
+        .task-card.done .task-name, .sub-task-row.done .sub-name div { text-decoration: line-through; color: var(--text-light); }
+        .done-text { color: var(--success); font-weight: bold; font-size: 14px;}
+
+        .bottom-nav {
+            position: fixed; bottom: 0; left: 0; right: 0; background: var(--card-bg); display: flex;
+            box-shadow: 0 -1px 5px rgba(0,0,0,0.05); padding-bottom: env(safe-area-inset-bottom); z-index: 30;
+        }
+        .nav-item { flex: 1; text-align: center; padding: 16px 0; font-size: 15px; color: var(--text-light); cursor: pointer; }
+        .nav-item.active { color: var(--primary-dark); font-weight: bold; }
+
+        .fab {
+            position: fixed; bottom: 100px; right: 20px; width: 56px; height: 56px; border-radius: 50%;
+            background: var(--primary); color: white; font-size: 32px; border: none; z-index: 20;
+            box-shadow: 0 4px 12px rgba(212, 163, 115, 0.4);
+        }
+
+        /* 修复版弹窗样式 */
+        .modal { 
+            display: none; position: fixed; top: 0; left: 0; right: 0; bottom: 0; 
+            background: rgba(0,0,0,0.5); z-index: 100; 
+            overflow-y: auto; 
+            -webkit-overflow-scrolling: touch; 
+        }
+        .modal.active { display: flex; }
+        .modal-content { 
+            background: white; width: 90%; max-width: 400px; border-radius: 16px; 
+            padding: 20px; 
+            margin: auto; 
+            flex-shrink: 0; 
+            max-height: calc(100vh - 40px); 
+        }
+        
+        .input-group { margin-bottom: 16px; }
+        .input-group label { display: block; font-size: 14px; margin-bottom: 8px; color: var(--text-light); }
+        .input-group input, .input-group select { width: 100%; padding: 12px; border: 1px solid var(--border); border-radius: 8px; font-size: 16px; background: #fafafa;}
+        .input-group input:disabled { background: #e5e7eb; }
+        .row { display: flex; gap: 12px; }
+        .row .input-group { flex: 1; margin-bottom: 0; }
+        
+        .sub-input-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center;}
+        .sub-input-left { flex: 1; display: flex; flex-direction: column; gap: 6px;}
+        .sub-input-row input { padding: 8px; border: 1px solid var(--border); border-radius: 6px; }
+        .sub-input-row input.num { width: 60px; text-align: center;}
+        .sub-remark-row { display: flex; gap: 6px; }
+        .sub-remark-row input { padding: 4px; font-size: 12px; }
+        .sub-remark-row input.sub-r-title { width: 60px; text-align: center;}
+        .btn-remove-sub { background: #fee2e2; color: #ef4444; border: none; padding: 8px; border-radius: 6px;}
+
+        .modal-actions { display: flex; gap: 12px; margin-top: 24px; }
+        .btn-text { flex: 1; padding: 12px; border-radius: 8px; border: none; font-size: 16px; font-weight: bold; }
+        .btn-cancel { background: #f3f4f6; color: var(--text); }
+        .btn-save { background: var(--primary); color: white; }
+        .btn-danger { background: #fee2e2; color: var(--danger); margin-top: 12px; width: 100%; display: none;}
+
+        .profile-card {
+            background: linear-gradient(135deg, #fffcf8, #fdf5ea);
+            border-radius: 16px; padding: 20px; margin-bottom: 16px;
+            border: 1px solid var(--border); text-align: center; position: relative;
+            box-shadow: 0 4px 12px rgba(212, 163, 115, 0.1);
+        }
+        .profile-card.author { margin-top: 40px; border: 2px solid var(--primary); }
+        .profile-tag { position: absolute; top: 0; left: 50%; transform: translate(-50%, -50%); background: var(--primary); color: white; font-size: 10px; padding: 2px 10px; border-radius: 10px; }
+        .profile-name { font-size: 20px; font-weight: bold; margin-bottom: 4px; color: var(--text); }
+        .profile-server { font-size: 13px; color: var(--text-light); margin-bottom: 16px; }
+        .profile-ids { display: flex; justify-content: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
+        .id-box { background: #fff; border: 1px solid var(--border); padding: 6px 10px; border-radius: 8px; font-size: 13px; cursor: pointer; }
+        .profile-actions { display: flex; justify-content: center; gap: 10px; margin-top: 10px; border-top: 1px dashed var(--border); padding-top: 12px; }
+        .btn-small { font-size: 12px; padding: 4px 12px; border-radius: 12px; border: 1px solid var(--primary); background: #fff; color: var(--primary-dark); cursor: pointer; }
+
+        .cloud-status { font-size: 12px; text-align: center; margin-top: 10px; color: var(--text-light); }
+        .cloud-status.success { color: var(--success); }
+        .cloud-status.error { color: var(--danger); }
+        .switch { position: relative; display: inline-block; width: 44px; height: 24px; }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #ccc; transition: .4s; border-radius: 24px;}
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 3px; bottom: 3px; background-color: white; transition: .4s; border-radius: 50%;}
+        input:checked + .slider { background-color: var(--primary); }
+        input:checked + .slider:before { transform: translateX(20px); }
+
+        .bottom-tools { margin-top: 20px; display: flex; flex-direction: column; gap: 10px; }
+        .btn-outline { background: #fff; border: 1px solid var(--border); padding: 12px; border-radius: 8px; font-size: 14px; font-weight: bold; color: var(--text); cursor: pointer;}
+
+        .radio-list { display: flex; flex-direction: column; gap: 8px; max-height: 250px; overflow-y: auto; padding: 4px; }
+        .radio-item { display: flex; align-items: center; gap: 8px; padding: 10px; border: 1px solid var(--border); border-radius: 8px; cursor: pointer; background: #fff;}
+        .radio-item.selected { border-color: var(--primary); background: var(--highlight); }
+        .radio-item input { width: 18px; height: 18px; accent-color: var(--primary); }
+    </style>
+</head>
+<body>
+
+    <div class="header">🌱 星布谷地日常助手</div>
+    
+    <div id="page-main" class="page active"></div>
+    <div id="page-profile" class="page"></div>
+
+    <button class="fab" id="fabBtn" onclick="handleFabClick()">+</button>
+
+    <div class="bottom-nav">
+        <div class="nav-item active" onclick="switchTab('main')">功能打卡</div>
+        <div class="nav-item" onclick="switchTab('profile')">玩家名片</div>
+    </div>
+
+    <!-- 通用任务弹窗 -->
+    <div id="taskModal" class="modal">
+        <div class="modal-content">
+            <h3 id="modalTitle" style="margin-bottom: 20px; text-align: center;">添加新任务</h3>
+            <div class="input-group" id="groupSelectArea">
+                <label>所属分类</label>
+                <input type="text" id="inputGroup" placeholder="如：采集、冬日日常" list="groupList">
+                <datalist id="groupList"></datalist>
+            </div>
+            <div class="input-group">
+                <label>主任务名称</label>
+                <input type="text" id="inputName" placeholder="如：矿石、流星">
+            </div>
+            <div class="row" style="margin-bottom: 16px;">
+                <div class="input-group" style="flex: 0 0 80px;">
+                    <label>备注标题</label>
+                    <input type="text" id="inputRemarkTitle" value="注：">
+                </div>
+                <div class="input-group">
+                    <label>备注内容</label>
+                    <input type="text" id="inputRemark" placeholder="备注...">
+                </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:8px; margin-bottom:16px;" id="subTaskToggleArea">
+                <input type="checkbox" id="hasSubTask" onchange="toggleSubTaskMode()" style="width:18px; height:18px;">
+                <label for="hasSubTask" style="font-size:15px; font-weight:bold;">设为“包含子任务”的大任务</label>
+            </div>
+            <div class="input-group" id="normalMaxArea">
+                <label>目标上限 (数字)</label>
+                <input type="number" id="inputMax" value="1" min="1">
+            </div>
+            <div id="subTaskArea" style="display:none; margin-bottom:16px;">
+                <label style="font-size:14px; margin-bottom:8px; display:block;">子任务列表</label>
+                <div id="subTaskInputs"></div>
+                <button style="background:#f5efe6; border:none; padding:8px; width:100%; border-radius:6px;" onclick="addSubTaskInput()">+ 添加子任务</button>
+            </div>
+            <div class="input-group" style="margin-top:16px;">
+                <label>刷新重置规则</label>
+                <select id="inputResetType" onchange="handleResetTypeChange()">
+                    <option value="none">不自动重置 (一次性)</option>
+                    <option value="daily">每日刷新</option>
+                    <option value="weekly">每周刷新</option>
+                    <option value="custom_days">自定义天数刷新</option>
+                </select>
+            </div>
+            <div id="area-time" style="display:none; background:#fdfaf6; padding:12px; border-radius:8px; margin-bottom:16px;">
+                <div class="row">
+                    <div class="input-group" id="area-weekday" style="display:none;">
+                        <label>星期几</label>
+                        <select id="inputWeekday">
+                            <option value="1">周一</option><option value="2">周二</option><option value="3">周三</option><option value="4">周四</option><option value="5">周五</option><option value="6">周六</option><option value="0">周日</option>
+                        </select>
+                    </div>
+                    <div class="input-group">
+                        <label>几点刷新 (0-23)</label>
+                        <input type="number" id="inputHour" value="6" min="0" max="23">
+                    </div>
+                </div>
+            </div>
+            <div id="area-custom" style="display:none; background:#fdfaf6; padding:12px; border-radius:8px; margin-bottom:16px;">
+                <div class="input-group">
+                    <label>每隔几天刷新？</label>
+                    <input type="number" id="inputInterval" value="3" min="1">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-text btn-cancel" onclick="closeM('taskModal')">取消</button>
+                <button class="btn-text btn-save" onclick="saveTask()">保存</button>
+            </div>
+            <button id="btnDeleteTask" class="btn-text btn-danger" onclick="deleteTask()">删除此任务</button>
+        </div>
+    </div>
+
+    <!-- 友邻邀请弹窗 -->
+    <div id="inviteModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 16px; text-align: center;">邀请新友邻入住</h3>
+            <div class="radio-list" id="inviteList"></div>
+            <div class="modal-actions" style="margin-top:24px;">
+                <button class="btn-text btn-cancel" onclick="closeM('inviteModal')">取消</button>
+                <button class="btn-text btn-save" onclick="confirmInvite()">确认邀请</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 聚餐邀请弹窗 -->
+    <div id="dinnerModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 16px; text-align: center;">选择要邀请的友邻</h3>
+            <div class="radio-list" id="dinnerList"></div>
+            <div class="modal-actions" style="margin-top:24px;">
+                <button class="btn-text btn-cancel" onclick="closeM('dinnerModal')">取消</button>
+                <button class="btn-text btn-save" onclick="confirmDinner()">确认邀请</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 送礼记录弹窗 -->
+    <div id="giftModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 16px; text-align: center;">记录送出的礼物</h3>
+            <div class="input-group">
+                <label>今天送了什么？</label>
+                <input type="text" id="giftInput" placeholder="如：红苹果、独角仙">
+            </div>
+            <div class="modal-actions">
+                <button class="btn-text btn-cancel" onclick="closeM('giftModal')">取消</button>
+                <button class="btn-text btn-save" onclick="confirmGift()">确认送出</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 计时器弹窗 -->
+    <div id="timerModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 20px; text-align: center;">⏱️ 设置堆肥时间</h3>
+            <div class="row" style="margin-bottom: 16px;">
+                <input type="number" id="timerHour" value="0" min="0" style="flex:1; padding:12px; text-align:center;">
+                <span style="align-self:center;">小时</span>
+                <input type="number" id="timerMin" value="30" min="0" max="59" style="flex:1; padding:12px; text-align:center;">
+                <span style="align-self:center;">分钟</span>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-text btn-cancel" onclick="closeM('timerModal')">取消</button>
+                <button class="btn-text btn-save" onclick="startTimer()">开始计时</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- 名片弹窗 -->
+    <div id="profileModal" class="modal">
+        <div class="modal-content">
+            <h3 id="profileModalTitle" style="margin-bottom: 20px; text-align: center;">编辑玩家名片</h3>
+            <div class="input-group">
+                <label>玩家命名 * (显示为“种星人·XX”)</label>
+                <input type="text" id="pfName" placeholder="如：白厄">
+            </div>
+            <div class="row" style="margin-bottom: 16px;">
+                <div class="input-group">
+                    <label>星系 *</label>
+                    <select id="pfGalaxy">
+                        <option value="禾夏星系">禾夏星系</option>
+                        <option value="塔法星系">塔法星系</option>
+                    </select>
+                </div>
+                <div class="input-group">
+                    <label>星球名 *</label>
+                    <input type="text" id="pfPlanet" placeholder="如：翁法罗斯星">
+                </div>
+            </div>
+            <div class="row" style="margin-bottom: 16px;">
+                <div class="input-group">
+                    <label>UID</label>
+                    <input type="text" id="pfUid" placeholder="选填">
+                </div>
+                <div class="input-group">
+                    <label>星空码 (8位英数)</label>
+                    <input type="text" id="pfCode" maxlength="8" placeholder="选填">
+                </div>
+            </div>
+            <div class="modal-actions">
+                <button class="btn-text btn-cancel" onclick="closeM('profileModal')">取消</button>
+                <button class="btn-text btn-save" onclick="saveProfile()">保存</button>
+            </div>
+            <button id="btnDeleteProfile" class="btn-text btn-danger" onclick="deleteProfile()">删除此名片</button>
+        </div>
+    </div>
+
+    <!-- 云同步弹窗 -->
+    <div id="cloudModal" class="modal">
+        <div class="modal-content">
+            <h3 style="margin-bottom: 16px; text-align: center;">☁️ 云同步设置</h3>
+            <div class="input-group">
+                <label>GitHub Token</label>
+                <input type="password" id="ghToken" placeholder="ghp_...">
+            </div>
+            <div class="input-group">
+                <label>Gist ID</label>
+                <input type="text" id="ghGistId" placeholder="如：1234567890abcdef">
+            </div>
+            <button class="btn-save" style="width:100%; padding:8px; margin-bottom:16px; border:none; border-radius:8px;" onclick="saveCloudConfig()">保存配置</button>
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:16px; border-top:1px solid #eee; padding-top:16px;">
+                <span style="font-size:14px; font-weight:bold;">自动同步 (修改后3秒)</span>
+                <label class="switch"><input type="checkbox" id="autoSyncToggle" onchange="toggleAutoSync()"><span class="slider"></span></label>
+            </div>
+            <button class="btn-outline" style="border-color:#1976d2; color:#1976d2; margin-bottom:8px;" onclick="cloudUpload()">📤 立即上传到云端</button>
+            <button class="btn-outline" style="border-color:#2e7d32; color:#2e7d32; margin-bottom:8px;" onclick="cloudDownload()">📥 从云端覆盖本地</button>
+            <div class="cloud-status" id="cloudStatus"></div>
+            <div class="modal-actions" style="margin-top:16px;">
+                <button class="btn-text btn-cancel" onclick="closeM('cloudModal')">关闭</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==========================================
+        // 核心数据与预设
+        // ==========================================
+        const STORAGE_KEY = 'PetitPlanetTasks_v16'; // 版本号升级
+        let tasks = JSON.parse(localStorage.getItem(STORAGE_KEY));
+        let groupOrder = JSON.parse(localStorage.getItem('PetitPlanetGroupOrder_v16')) || ['友邻', '采集', '冬季日常', '无分类'];
+        let isGlobalSortLocked = JSON.parse(localStorage.getItem('PetitPlanetGlobalLock_v16')) || false;
+        let groupLocks = JSON.parse(localStorage.getItem('PetitPlanetGroupLocks_v16')) || {}; 
+        let profiles = JSON.parse(localStorage.getItem('PetitPlanetProfiles_v16')) || [];
+
+        let cloudConfig = JSON.parse(localStorage.getItem('PlanetCloudConfig')) || { token: '', gistId: '', autoSync: false };
+        let syncTimer = null;
+        let editingTaskId = null; 
+        let editingProfileId = null;
+        let collapsedGroups = JSON.parse(localStorage.getItem('gameCollapsedGroups')) || {};
+        let currentTimerTaskId = null;
+
+        // 12位友邻图鉴及精准喜好
+        const NEIGHBOR_GIFTS = {
+            '云果': '红苹果、青竹、竹香苹果冰、外婆菜饭',
+            '幻雪': '星野礼服裙、羽笔星空书、琉璃水果派、小雪棉花娃娃',
+            '热贝尔': '流金石、轰炸大菇肉',
+            '伊佐奇': '独角仙、野趣犬屋、黄金大兜丸雕像、独角仙米面包',
+            '多杰朗': '牧流云制帽箱、冬虫夏草煲',
+            '萨飞里': '拾穗麦草垛、手作虎斑猫玩偶、黄花仙人球盆栽、落日原风滚草、骄阳橙运动鞋',
+            '纳蕾娜': '潮汐优格、潮间曲乐谱架、乐谣拾音演出服、星空街风铃',
+            '哈佩诺': '有电充电桩、卡拉红汁炖肉、泊光启航氛围灯、泊光充能书柜',
+            '缇卡': '牛油果、时尚黑猫眼墨镜、百果甜甜圈、果果乐实验箱',
+            '鹤玉': '得闲茶炉、鹤长生书法组、地三鲜、迎客松种子',
+            '蛮蛮': '桃林侠风木人桩、桃林侠风梅花桩、专业放映机',
+            '绵朵莉': '杂草、眠月睡袍、云朵小饼干、毛绒玩偶'
+        };
+
+        let tempInviteNeighbor = null;
+        let tempDinnerTaskId = null;
+        let tempDinnerNeighbor = null;
+        let currentGiftTaskId = null;
+        let currentGiftSubId = null;
+
+        // 统一打开和关闭弹窗，解决底层穿透
+        function openM(id) { 
+            document.getElementById(id).classList.add('active'); 
+            document.body.style.overflow = 'hidden'; 
+        }
+        function closeM(id) { 
+            document.getElementById(id).classList.remove('active'); 
+            if(!document.querySelector('.modal.active')) {
+                document.body.style.overflow = ''; 
+            }
+        }
+
+        function initData() {
+            if (!tasks) {
+                tasks = [
+                    { id: 0, group: '', name: '米游社每日签到', current: 0, max: 1, resetType: 'daily', hour: 0, nextReset: getDailyNextReset(0), isFixed: true, isPinned: true, stayInTodo: true },
+                    { id: 4, group: '洛米电视购', name: '购买星锚', current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), isFixed: true, stayInTodo: true, isPinned: true },
+                    { id: 7, group: '', name: '万象馆问答', current: 0, max: 1, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remarkTitle: '注：', remark: '', isPinned: true, stayInTodo: true },
+                    { id: 12, group: '', name: '堆肥', isTimer: true, current: 0, max: 1, endTime: 0, resetType: 'none', isPinned: true, stayInTodo: true },
+                    
+                    // 特殊任务：聚餐
+                    { id: 13, group: '友邻', name: '邀友邻共进聚餐', current: 0, max: 2, resetType: 'weekly', weekday: 1, hour: 6, nextReset: getWeeklyNextReset(1, 6), stayInTodo: true, isDinner: true, invitedList: [] },
+                    // 初始友邻：云果
+                    { id: 1, group: '友邻', name: '云果', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 101, name: '与友邻聊天', current: 0, max: 1 }, { id: 102, name: '与友邻送礼', current: 0, max: 1, giftHistory: [] } ] },
+                    
+                    { id: 2, group: '采集', name: '流星', isParent: true, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), subTasks: [ { id: 201, name: '漂流星', current: 0, max: 1 }, { id: 202, name: '飞流星', current: 0, max: 3 } ] },
+                    { id: 8, group: '采集', name: '矿石', isParent: false, current: 0, max: 10, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remarkTitle: '注：', remark: '上限为5~10个' },
+                    { id: 9, group: '采集', name: '土包', isParent: false, current: 0, max: 4, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remarkTitle: '注：', remark: '' },
+                    { id: 10, group: '冬季日常', name: '雪堆', isParent: false, current: 0, max: 5, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remarkTitle: '注：', remark: '' },
+                    { id: 11, group: '冬季日常', name: '推雪人', isParent: false, current: 0, max: 3, resetType: 'daily', hour: 6, nextReset: getDailyNextReset(6), remarkTitle: '注：', remark: '' }
+                ];
+                saveData();
+            } else {
+                // 数据补丁：确保万象馆问答被置顶
+                let wanxiang = tasks.find(t => t.name === '万象馆问答');
+                if (wanxiang) {
+                    wanxiang.isPinned = true;
+                    wanxiang.stayInTodo = true;
+                }
+            }
+        }
+
+        function saveData() { 
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); 
+            triggerAutoSync(); 
+        }
+
+        // ==========================================
+        // 时间计算
+        // ==========================================
+        function getDailyNextReset(hour) {
+            let now = new Date(); let target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0, 0, 0);
+            if (now.getTime() >= target.getTime()) target.setDate(target.getDate() + 1);
+            return target.getTime();
+        }
+        function getWeeklyNextReset(weekday, hour) {
+            let now = new Date(); let target = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0, 0, 0);
+            let daysToAdd = (weekday - target.getDay() + 7) % 7;
+            if (daysToAdd === 0 && now.getTime() >= target.getTime()) daysToAdd = 7;
+            target.setDate(target.getDate() + daysToAdd);
+            return target.getTime();
+        }
+        function formatTimeWithDate(timestamp) {
+            const d = new Date(timestamp); const now = new Date();
+            let dateStr = `${d.getMonth()+1}月${d.getDate()}日`;
+            if (d.getFullYear() !== now.getFullYear()) dateStr = `${d.getFullYear()}年${dateStr}`;
+            return `${dateStr} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
+        }
+
+        function checkResets() {
+            let now = Date.now(); let hasChanged = false;
+            tasks.forEach(task => {
+                if (task.resetType !== 'none' && task.nextReset && now >= task.nextReset) {
+                    if (task.isParent) { task.subTasks.forEach(st => st.current = 0); } 
+                    else { 
+                        task.current = 0; 
+                        if(task.isTimer) task.endTime = 0; 
+                        if(task.isDinner) task.invitedList = []; // 聚餐重置清空邀请列表
+                    }
+                    hasChanged = true;
+                    if (task.resetType === 'daily') { let next = task.nextReset; while (next <= now) next += 24 * 3600 * 1000; task.nextReset = next; } 
+                    else if (task.resetType === 'weekly') { let next = task.nextReset; while (next <= now) next += 7 * 24 * 3600 * 1000; task.nextReset = next; } 
+                    else if (task.resetType === 'custom_days') { let next = task.nextReset; let intervalMs = task.interval * 24 * 3600 * 1000; while (next <= now) next += intervalMs; task.nextReset = next; }
+                }
+            });
+            if (hasChanged) { saveData(); render(); }
+        }
+        setInterval(checkResets, 60000); 
+        setInterval(updateTimerUI, 1000); 
+
+        function isTaskDone(task) {
+            if (task.isTimer) return task.endTime > 0 && Date.now() >= task.endTime;
+            if (task.isParent) { if (!task.subTasks || task.subTasks.length === 0) return false; return task.subTasks.every(st => st.current >= st.max); }
+            return task.current >= task.max;
+        }
+
+        // ==========================================
+        // 排序逻辑
+        // ==========================================
+        window.moveGroup = function(index, direction) {
+            if (isGlobalSortLocked) return;
+            let newOrder = [...groupOrder];
+            let targetIdx = index + direction;
+            if (targetIdx < 0 || targetIdx >= newOrder.length) return;
+            let temp = newOrder[index]; newOrder[index] = newOrder[targetIdx]; newOrder[targetIdx] = temp;
+            groupOrder = newOrder;
+            localStorage.setItem('PetitPlanetGroupOrder_v16', JSON.stringify(groupOrder));
+            render();
+        }
+
+        window.moveTask = function(taskId, direction, groupName) {
+            if (groupLocks[groupName] && groupLocks[groupName].sort) return;
+            let groupTasks = tasks.filter(t => (t.group || '无分类') === groupName);
+            let otherTasks = tasks.filter(t => (t.group || '无分类') !== groupName);
+            let idx = groupTasks.findIndex(t => t.id === taskId);
+            let targetIdx = idx + direction;
+            if (targetIdx < 0 || targetIdx >= groupTasks.length) return;
+            let temp = groupTasks[idx]; groupTasks[idx] = groupTasks[targetIdx]; groupTasks[targetIdx] = temp;
+            tasks = [...otherTasks, ...groupTasks];
+            saveData(); render();
+        }
+
+        window.moveSubTask = function(parentId, subId, direction) {
+            let parent = tasks.find(t => t.id === parentId);
+            if (!parent || !parent.subTasks) return;
+            let gName = parent.group || '无分类';
+            if (groupLocks[gName] && groupLocks[gName].sort) return;
+            
+            let idx = parent.subTasks.findIndex(st => st.id === subId);
+            let targetIdx = idx + direction;
+            if (targetIdx < 0 || targetIdx >= parent.subTasks.length) return;
+            let temp = parent.subTasks[idx]; parent.subTasks[idx] = parent.subTasks[targetIdx]; parent.subTasks[targetIdx] = temp;
+            saveData(); render();
+        }
+
+        // ==========================================
+        // 渲染逻辑
+        // ==========================================
+        function render() {
+            renderMain();
+            renderProfile();
+        }
+
+        function renderMain() {
+            const container = document.getElementById('page-main');
+            container.innerHTML = '';
+
+            const groupedTasks = {};
+            tasks.forEach(task => {
+                let g = task.group || '无分类';
+                if (!groupedTasks[g]) groupedTasks[g] = [];
+                groupedTasks[g].push(task);
+            });
+
+            // 确保置顶区顺序：米游社 -> 购买星锚 -> 万象馆问答 -> 堆肥
+            const PINNED_ORDER = ['米游社每日签到', '购买星锚', '万象馆问答', '堆肥'];
+            let pinnedTasks = tasks.filter(t => t.isPinned).sort((a, b) => {
+                return PINNED_ORDER.indexOf(a.name) - PINNED_ORDER.indexOf(b.name);
+            });
+
+            container.innerHTML += `
+                <div class="pinned-section">
+                    <div class="section-title">⭐ 置顶日常</div>
+                    ${pinnedTasks.map(t => createCardHTML(t)).join('')}
+                </div>
+            `;
+
+            let lockText = isGlobalSortLocked ? '全局排序已禁用' : '全局排序已启用';
+            container.innerHTML += `
+                <div class="global-lock-bar">
+                    <button class="btn-global-lock ${isGlobalSortLocked ? 'locked' : ''}" onclick="toggleGlobalSortLock()">
+                        ${lockText}
+                    </button>
+                </div>
+            `;
+
+            for (let g in groupedTasks) { groupedTasks[g] = groupedTasks[g].filter(t => !t.isPinned); }
+            groupOrder = groupOrder.filter(g => groupedTasks[g] || g === '无分类');
+            for (let g in groupedTasks) { if (!groupOrder.includes(g)) groupOrder.push(g); }
+
+            groupOrder.forEach((groupName, gIndex) => {
+                let gTasks = groupedTasks[groupName];
+                if (!gTasks || gTasks.length === 0) return;
+                
+                if (groupName === '友邻') {
+                    let dinnerIdx = gTasks.findIndex(t => t.isDinner);
+                    if (dinnerIdx > -1) {
+                        let dinnerTask = gTasks.splice(dinnerIdx, 1)[0];
+                        gTasks.unshift(dinnerTask);
+                    }
+                }
+
+                gTasks.sort((a, b) => isTaskDone(a) - isTaskDone(b));
+
+                const lockS = groupLocks[groupName] ? groupLocks[groupName].sort : false;
+                const lockE = groupLocks[groupName] ? groupLocks[groupName].edit : false;
+                
+                let groupSortControls = '';
+                if (!isGlobalSortLocked) {
+                    groupSortControls = `
+                        <div class="sort-group">
+                            <span class="sort-btn" onclick="event.stopPropagation(); moveGroup(${gIndex}, -1)">↑</span>
+                            <span class="sort-btn" onclick="event.stopPropagation(); moveGroup(${gIndex}, 1)">↓</span>
+                        </div>
+                    `;
+                }
+
+                let addBtnText = groupName === '友邻' ? '邀请入住' : '+任务';
+                let addBtnAction = groupName === '友邻' ? `openInviteModal()` : `openModal(null, '${groupName}')`;
+
+                container.innerHTML += `
+                    <div class="group-container">
+                        <div class="group-header">
+                            <div class="group-header-left" onclick="toggleGroup('${groupName}')">
+                                <span>${groupName === '无分类' ? '未分类任务' : groupName}</span>
+                            </div>
+                            <div class="group-header-right">
+                                ${groupSortControls}
+                                <span class="icon-btn ${lockS ? 'locked' : ''}" onclick="toggleGroupLock('${groupName}', 'sort', event)">${lockS ? '排序已锁' : '排序已开'}</span>
+                                <span class="icon-btn ${lockE ? 'locked' : ''}" onclick="toggleGroupLock('${groupName}', 'edit', event)">${lockE ? '编辑已锁' : '编辑已开'}</span>
+                                ${!lockE ? `<span class="add-btn-in-group" onclick="event.stopPropagation(); ${addBtnAction}">${addBtnText}</span>` : ''}
+                                <span class="arrow" onclick="toggleGroup('${groupName}')">▼</span>
+                            </div>
+                        </div>
+                        <div class="task-list ${collapsedGroups[groupName] ? 'hidden' : ''}">
+                            ${gTasks.map(t => createCardHTML(t, groupName)).join('')}
+                        </div>
+                    </div>
+                `;
+            });
+
+            container.innerHTML += `
+                <div class="bottom-tools">
+                    <button class="btn-outline" onclick="openM('cloudModal')">☁️ 云同步与设置</button>
+                    <div class="row" style="gap:10px;">
+                        <button class="btn-outline" style="flex:1;" onclick="downloadLocalFile()">💾 导出本地 JSON</button>
+                        <button class="btn-outline" style="flex:1;" onclick="document.getElementById('importFile').click()">📥 导入本地 JSON</button>
+                        <input type="file" id="importFile" accept=".json" style="display:none;" onchange="importLocalFile(event)">
+                    </div>
+                </div>
+            `;
+
+            updateGroupSuggestions(); 
+            updateTimerUI(); 
+        }
+
+        function createCardHTML(task, groupName = '') {
+            const isDone = isTaskDone(task);
+            const gName = groupName || task.group || '无分类';
+            const isGroupEditLocked = groupLocks[gName] ? groupLocks[gName].edit : false;
+            const isPinnedTask = task.isPinned;
+            
+            let resetText = '';
+            if (!task.isTimer && task.resetType !== 'none' && task.nextReset) {
+                let d = new Date(task.nextReset);
+                let timeStr = `${d.getHours().toString().padStart(2, '0')}:00`;
+                if (task.resetType === 'daily') {
+                    let today = new Date();
+                    resetText = (d.getDate() === today.getDate()) ? `🔄 今日 ${timeStr} 重置` : `🔄 明日 ${timeStr} 重置`;
+                } else {
+                    resetText = `🔄 下次重置: ${d.getMonth()+1}月${d.getDate()}日 ${timeStr}`;
+                }
+            }
+
+            const isNeighborTask = gName === '友邻' && task.isParent && task.name !== '邀友邻共进聚餐';
+            const canEdit = !isPinnedTask && !isGroupEditLocked && !isNeighborTask && !task.isDinner;
+            const editClick = canEdit ? `onclick="openModal(${task.id})"` : '';
+            const deleteClick = isNeighborTask ? `onclick="deleteNeighbor(${task.id})"` : '';
+
+            let sortControls = '';
+            if (!isPinnedTask && task.name !== '邀友邻共进聚餐' && !(groupLocks[gName] && groupLocks[gName].sort)) {
+                sortControls = `
+                    <div class="sort-group">
+                        <span class="sort-btn" onclick="event.stopPropagation(); moveTask(${task.id}, -1, '${gName}')">↑</span>
+                        <span class="sort-btn" onclick="event.stopPropagation(); moveTask(${task.id}, 1, '${gName}')">↓</span>
+                    </div>
+                `;
+            }
+
+            if (task.isParent) {
+                let subTasksHtml = task.subTasks.map((st, sIdx) => {
+                    let stDone = st.current >= st.max;
+                    let subRemark = '';
+                    
+                    if (st.name === '与友邻送礼') {
+                        let history = st.giftHistory || [];
+                        let historyStr = history.length > 0 ? `最近送出：${history.join(', ')}` : '';
+                        let likes = NEIGHBOR_GIFTS[task.name] || '未知';
+                        
+                        subRemark = `
+                            <div style="font-size:11px; color:#888; margin-top:4px; background:#fffcf8; padding:4px; border-radius:4px;">
+                                ${historyStr ? `<div style="color:var(--primary-dark); margin-bottom:2px;">${historyStr}</div>` : ''}
+                                <div>喜爱：${likes}</div>
+                            </div>
+                        `;
+                    }
+                    
+                    let subSortControls = '';
+                    if (!(groupLocks[gName] && groupLocks[gName].sort)) {
+                        subSortControls = `
+                            <div class="sort-group" style="transform:scale(0.8);">
+                                <span class="sort-btn" onclick="event.stopPropagation(); moveSubTask(${task.id}, ${st.id}, -1)">↑</span>
+                                <span class="sort-btn" onclick="event.stopPropagation(); moveSubTask(${task.id}, ${st.id}, 1)">↓</span>
+                            </div>
+                        `;
+                    }
+
+                    let plusAction = st.name === '与友邻送礼' ? `openGiftModal(${task.id}, ${st.id})` : `changeCount(${task.id}, ${st.id}, 1)`;
+
+                    return `
+                        <div class="sub-task-row ${stDone?'done':''}">
+                            <div class="sub-name">
+                                <div>${st.name}</div>
+                                ${subRemark}
+                            </div>
+                            <div class="controls">
+                                ${subSortControls}
+                                ${!stDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">−</button><div class="count-display">${st.current}/${st.max}</div><button class="btn-circle plus" onclick="${plusAction}">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, ${st.id}, -1)">−</button><span class="done-text" style="margin-left:8px;">✓ 完成</span>`}
+                            </div>
+                        </div>
+                    `;
+                }).join('');
+
+                let neighborDeleteBtn = isNeighborTask ? `<button class="btn-small" style="color:var(--danger); border-color:var(--danger);" onclick="event.stopPropagation(); ${deleteClick}">解除入住</button>` : '';
+
+                return `
+                    <div class="parent-card ${isDone?'done':''}">
+                        <div class="parent-header">
+                            <div class="parent-title" ${editClick}>📁 ${task.name}</div>
+                            <div style="display:flex; align-items:center; gap:8px;">
+                                ${neighborDeleteBtn}
+                                ${sortControls}
+                                ${!isDone ? `<div class="reset-info">${resetText}</div>` : '<span class="done-text">全通 ✓</span>'}
+                            </div>
+                        </div>
+                        <div class="sub-task-list">${subTasksHtml}</div>
+                    </div>
+                `;
+            } 
+            else if (task.isTimer) {
+                let timerContent = '';
+                let actionBtn = '';
+                
+                if (isDone) {
+                    timerContent = `<div class="task-progress" style="color:var(--success); font-weight:bold;">✓ 已完成</div>`;
+                } else if (task.endTime > 0) {
+                    actionBtn = `<button class="btn-circle" style="background:var(--danger); color:white; width:auto; padding:0 12px; border-radius:16px; font-size:12px;" onclick="cancelTimer(${task.id})">取消</button>`;
+                } else {
+                    timerContent = `<div class="task-progress">点击设置时间</div>`;
+                    actionBtn = `<button class="btn-circle plus" onclick="openTimerModal(${task.id})" style="width:auto; padding:0 12px; border-radius:16px; font-size:14px;">⏳ 计时</button>`;
+                }
+
+                return `
+                    <div class="task-card ${isDone ? 'done' : ''}">
+                        <div class="task-info">
+                            <div class="task-name">${task.name}</div>
+                            <div id="timer-text-${task.id}">${timerContent}</div>
+                        </div>
+                        <div style="display:flex; align-items:center;">
+                            <div class="controls">${actionBtn}</div>
+                        </div>
+                    </div>
+                `;
+            }
+            else if (task.isDinner) {
+                let invitedNames = task.invitedList && task.invitedList.length > 0 ? `本周已邀：${task.invitedList.join('、')}` : '本周还未邀约';
+                return `
+                    <div class="task-card ${isDone ? 'done' : ''}">
+                        <div class="task-info">
+                            <div class="task-name">${task.name}</div>
+                            <div class="task-remark">${invitedNames}</div>
+                            <div class="task-progress" style="margin-top:4px;">进度：${task.current} / ${task.max}</div>
+                            ${!isDone ? `<div class="reset-info">${resetText}</div>` : ''}
+                        </div>
+                        <div style="display:flex; align-items:center;">
+                            ${sortControls}
+                            <div class="controls">
+                                ${!isDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">−</button><div class="count-display">${task.current}</div><button class="btn-circle plus" onclick="openDinnerModal(${task.id})">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">−</button><span class="done-text" style="margin-left:8px;">完成 ✓</span>`}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            else {
+                return `
+                    <div class="task-card ${isDone ? 'done' : ''}">
+                        <div class="task-info" ${editClick}>
+                            <div class="task-name">${task.name}</div>
+                            <div class="task-remark"><span class="task-remark-title">${task.remarkTitle || '注：'}</span>${task.remark || ''}</div>
+                            <div class="task-progress">进度：${task.current} / ${task.max}</div>
+                            ${!isDone ? `<div class="reset-info">${resetText}</div>` : ''}
+                        </div>
+                        <div style="display:flex; align-items:center;">
+                            ${sortControls}
+                            <div class="controls">
+                                ${!isDone ? `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">−</button><div class="count-display">${task.current}</div><button class="btn-circle plus" onclick="changeCount(${task.id}, null, 1)">+</button>` : `<button class="btn-circle" onclick="changeCount(${task.id}, null, -1)">−</button><span class="done-text" style="margin-left:8px;">完成 ✓</span>`}
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+        }
+
+        // ==========================================
+        // 友邻与聚餐专属交互
+        // ==========================================
+        function openInviteModal() {
+            let existingNeighbors = tasks.filter(t => t.group === '友邻' && t.isParent && !t.isDinner).map(t => t.name);
+            let available = Object.keys(NEIGHBOR_GIFTS).filter(n => !existingNeighbors.includes(n));
+            
+            if (available.length === 0) return alert('所有友邻都已经入住啦！');
+            
+            const list = document.getElementById('inviteList');
+            list.innerHTML = available.map(n => `
+                <label class="radio-item" onclick="selectRadio(this)">
+                    <input type="radio" name="inviteGroup" value="${n}">
+                    <span>${n}</span>
+                </label>
+            `).join('');
+            
+            tempInviteNeighbor = null;
+            openM('inviteModal');
+        }
+
+        function confirmInvite() {
+            let selected = document.querySelector('input[name="inviteGroup"]:checked');
+            if (!selected) return alert('请选择一位友邻');
+            
+            let name = selected.value;
+            let newId = Date.now();
+            
+            let newTask = {
+                id: newId,
+                group: '友邻',
+                name: name,
+                isParent: true,
+                resetType: 'daily',
+                hour: 6,
+                nextReset: getDailyNextReset(6),
+                subTasks: [
+                    { id: newId + 1, name: '与友邻聊天', current: 0, max: 1 },
+                    { id: newId + 2, name: '与友邻送礼', current: 0, max: 1, giftHistory: [] }
+                ]
+            };
+            
+            tasks.push(newTask);
+            saveData(); render();
+            closeM('inviteModal');
+        }
+
+        function deleteNeighbor(taskId) {
+            if (!confirm('确定要解除该友邻的入住吗？所有进度将被删除，且可重新邀请。')) return;
+            tasks = tasks.filter(t => t.id !== taskId);
+            saveData(); render();
+        }
+
+        function openDinnerModal(taskId) {
+            let task = tasks.find(t => t.id === taskId);
+            if (task.current >= task.max) return alert('本周聚餐次数已上限');
+            
+            let existingNeighbors = tasks.filter(t => t.group === '友邻' && t.isParent && !t.isDinner).map(t => t.name);
+            let invited = task.invitedList || [];
+            let available = existingNeighbors.filter(n => !invited.includes(n));
+            
+            if (available.length === 0) return alert('目前没有未邀约的友邻了。');
+            
+            const list = document.getElementById('dinnerList');
+            list.innerHTML = available.map(n => `
+                <label class="radio-item" onclick="selectRadio(this)">
+                    <input type="radio" name="dinnerGroup" value="${n}">
+                    <span>${n}</span>
+                </label>
+            `).join('');
+            
+            tempDinnerTaskId = taskId;
+            openM('dinnerModal');
+        }
+
+        function confirmDinner() {
+            let selected = document.querySelector('input[name="dinnerGroup"]:checked');
+            if (!selected) return alert('请选择一位友邻');
+            
+            let task = tasks.find(t => t.id === tempDinnerTaskId);
+            if (!task) return;
+            
+            let name = selected.value;
+            if (!task.invitedList) task.invitedList = [];
+            task.invitedList.push(name);
+            task.current += 1;
+            
+            saveData(); render();
+            closeM('dinnerModal');
+        }
+
+        function openGiftModal(taskId, subId) {
+            currentGiftTaskId = taskId;
+            currentGiftSubId = subId;
+            document.getElementById('giftInput').value = '';
+            openM('giftModal');
+        }
+
+        function confirmGift() {
+            let gift = document.getElementById('giftInput').value.trim();
+            if (!gift) return alert('请输入送出的物品');
+            
+            let task = tasks.find(t => t.id === currentGiftTaskId);
+            if (!task) return;
+            let sub = task.subTasks.find(s => s.id === currentGiftSubId);
+            if (!sub) return;
+            
+            if (!sub.giftHistory) sub.giftHistory = [];
+            sub.giftHistory.unshift(gift);
+            if (sub.giftHistory.length > 2) sub.giftHistory.pop();
+            
+            sub.current = sub.max;
+            saveData(); render();
+            closeM('giftModal');
+        }
+
+        // ==========================================
+        // 其他通用交互
+        // ==========================================
+        function selectRadio(element) {
+            let radios = element.parentElement.querySelectorAll('.radio-item');
+            radios.forEach(r => r.classList.remove('selected'));
+            element.classList.add('selected');
+        }
+
+        function switchTab(tab) {
+            document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+            document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+            document.getElementById('page-' + tab).classList.add('active');
+            event.target.classList.add('active');
+            
+            if (tab === 'main') {
+                document.getElementById('fabBtn').style.display = 'flex';
+                document.getElementById('fabBtn').onclick = () => openModal();
+            } else {
+                document.getElementById('fabBtn').style.display = 'flex';
+                document.getElementById('fabBtn').onclick = () => openProfileModal();
+            }
+            checkResets();
+        }
+
+        function toggleGlobalSortLock() {
+            isGlobalSortLocked = !isGlobalSortLocked;
+            localStorage.setItem('PetitPlanetGlobalLock_v16', JSON.stringify(isGlobalSortLocked));
+            render(); 
+        }
+
+        function toggleGroupLock(groupName, type, event) {
+            event.stopPropagation();
+            if (!groupLocks[groupName]) groupLocks[groupName] = { sort: false, edit: false };
+            if (type === 'sort') groupLocks[groupName].sort = !groupLocks[groupName].sort;
+            if (type === 'edit') groupLocks[groupName].edit = !groupLocks[groupName].edit;
+            localStorage.setItem('PetitPlanetGroupLocks_v16', JSON.stringify(groupLocks));
+            render();
+        }
+
+        function changeCount(taskId, subId, delta) {
+            const task = tasks.find(t => t.id === taskId);
+            if (!task) return;
+            if (subId) {
+                let st = task.subTasks.find(s => s.id === subId);
+                if(st) { st.current += delta; if (st.current < 0) st.current = 0; if (st.current > st.max) st.current = st.max; }
+            } else {
+                task.current += delta;
+                if (task.current < 0) task.current = 0;
+                if (task.current > task.max) task.current = task.max;
+            }
+            saveData(); render();
+        }
+
+        function toggleGroup(groupName) {
+            collapsedGroups[groupName] = !collapsedGroups[groupName];
+            localStorage.setItem('gameCollapsedGroups', JSON.stringify(collapsedGroups));
+            render();
+        }
+
+        function updateGroupSuggestions() {
+            const datalist = document.getElementById('groupList');
+            const groups = [...new Set(tasks.map(t => t.group).filter(g => g))];
+            datalist.innerHTML = groups.map(g => `<option value="${g}">`).join('');
+        }
+
+        function handleResetTypeChange() {
+            const type = document.getElementById('inputResetType').value;
+            document.getElementById('area-time').style.display = 'none';
+            document.getElementById('area-custom').style.display = 'none';
+            document.getElementById('area-weekday').style.display = 'none';
+            if (type === 'daily') document.getElementById('area-time').style.display = 'block';
+            if (type === 'weekly') { document.getElementById('area-time').style.display = 'block'; document.getElementById('area-weekday').style.display = 'block'; }
+            if (type === 'custom_days') document.getElementById('area-custom').style.display = 'block';
+        }
+
+        function toggleSubTaskMode() {
+            const isChecked = document.getElementById('hasSubTask').checked;
+            document.getElementById('normalMaxArea').style.display = isChecked ? 'none' : 'block';
+            document.getElementById('subTaskArea').style.display = isChecked ? 'block' : 'none';
+            if (isChecked && document.getElementById('subTaskInputs').children.length === 0) addSubTaskInput();
+        }
+
+        function addSubTaskInput(name = '', max = 1, remarkTitle = '注：', remark = '') {
+            const container = document.getElementById('subTaskInputs');
+            const div = document.createElement('div');
+            div.className = 'sub-input-row';
+            div.innerHTML = `
+                <div class="sub-input-left">
+                    <input type="text" class="s-name" placeholder="子任务名" value="${name}">
+                    <div class="sub-remark-row">
+                        <input type="text" class="s-r-title" placeholder="标题" value="${remarkTitle}">
+                        <input type="text" class="s-r-content" placeholder="备注内容" value="${remark}">
+                    </div>
+                </div>
+                <input type="number" class="num" placeholder="上限" value="${max}" min="1">
+                <button class="btn-remove-sub" onclick="this.parentElement.remove()">删</button>
+            `;
+            container.appendChild(div);
+        }
+
+        function openModal(id = null, defaultGroup = '') {
+            openM('taskModal');
+            const btnDel = document.getElementById('btnDeleteTask');
+            const subInputs = document.getElementById('subTaskInputs');
+            const inputName = document.getElementById('inputName');
+            const inputGroup = document.getElementById('inputGroup');
+            inputGroup.disabled = false; 
+            
+            if (id) {
+                editingTaskId = id;
+                document.getElementById('modalTitle').innerText = '编辑任务';
+                btnDel.style.display = 'block';
+                const task = tasks.find(t => t.id === id);
+                if (task.group) { inputGroup.value = task.group; inputGroup.disabled = true; } else { inputGroup.value = ''; }
+                inputName.value = task.name;
+                document.getElementById('inputRemarkTitle').value = task.remarkTitle || '注：';
+                document.getElementById('inputRemark').value = task.remark || '';
+                document.getElementById('inputResetType').value = task.resetType;
+                document.getElementById('hasSubTask').checked = task.isParent;
+                
+                if (task.isParent) {
+                    document.getElementById('inputMax').value = 1;
+                    subInputs.innerHTML = '';
+                    task.subTasks.forEach(st => addSubTaskInput(st.name, st.max, st.remarkTitle, st.remark));
+                } else {
+                    document.getElementById('inputMax').value = task.max;
+                    subInputs.innerHTML = '';
+                }
+                if (task.resetType === 'daily' || task.resetType === 'weekly') document.getElementById('inputHour').value = task.hour !== undefined ? task.hour : 6;
+                if (task.resetType === 'weekly') document.getElementById('inputWeekday').value = task.weekday !== undefined ? task.weekday : 6;
+                if (task.resetType === 'custom_days') document.getElementById('inputInterval').value = task.interval !== undefined ? task.interval : 1;
+            } else {
+                editingTaskId = null;
+                document.getElementById('modalTitle').innerText = '添加新任务';
+                btnDel.style.display = 'none';
+                inputGroup.value = defaultGroup === '无分类' ? '' : defaultGroup;
+                inputName.value = '';
+                document.getElementById('inputRemarkTitle').value = '注：';
+                document.getElementById('inputRemark').value = '';
+                document.getElementById('inputMax').value = '1';
+                document.getElementById('inputResetType').value = 'daily';
+                document.getElementById('hasSubTask').checked = false;
+                subInputs.innerHTML = '';
+                document.getElementById('inputHour').value = '6';
+            }
+            toggleSubTaskMode();
+            handleResetTypeChange();
+        }
+
+        function saveTask() {
+            const group = document.getElementById('inputGroup').value.trim();
+            const name = document.getElementById('inputName').value.trim();
+            const remarkTitle = document.getElementById('inputRemarkTitle').value.trim();
+            const remark = document.getElementById('inputRemark').value.trim();
+            const isParent = document.getElementById('hasSubTask').checked;
+            const resetType = document.getElementById('inputResetType').value;
+            
+            if (!name) return alert('请输入主任务名称');
+            
+            let taskData = { group, name, remarkTitle, remark, isParent, resetType };
+            if (resetType === 'daily') {
+                let hour = parseInt(document.getElementById('inputHour').value) || 0;
+                taskData.hour = hour; taskData.nextReset = getDailyNextReset(hour);
+            } else if (resetType === 'weekly') {
+                let hour = parseInt(document.getElementById('inputHour').value) || 0;
+                let weekday = parseInt(document.getElementById('inputWeekday').value);
+                taskData.hour = hour; taskData.weekday = weekday; taskData.nextReset = getWeeklyNextReset(weekday, hour);
+            } else if (resetType === 'custom_days') {
+                let interval = parseInt(document.getElementById('inputInterval').value) || 1;
+                taskData.interval = interval; taskData.nextReset = Date.now() + interval * 24 * 3600 * 1000;
+            }
+
+            if (isParent) {
+                let subTasks = [];
+                const rows = document.getElementById('subTaskInputs').children;
+                for (let row of rows) {
+                    let sName = row.querySelector('.s-name').value.trim();
+                    let sTitle = row.querySelector('.s-r-title').value.trim() || '注：';
+                    let sRemark = row.querySelector('.s-r-content').value.trim();
+                    let sMax = parseInt(row.querySelector('.num').value);
+                    if (sName && sMax > 0) {
+                        let oldSt = null;
+                        if (editingTaskId) {
+                            const oldTask = tasks.find(t => t.id === editingTaskId);
+                            if (oldTask && oldTask.subTasks) oldSt = oldTask.subTasks.find(s => s.name === sName);
+                        }
+                        subTasks.push({ id: oldSt ? oldSt.id : Date.now() + Math.random(), name: sName, remarkTitle: sTitle, remark: sRemark, max: sMax, current: oldSt ? Math.min(oldSt.current, sMax) : 0, giftHistory: oldSt ? oldSt.giftHistory : [] });
+                    }
+                }
+                if (subTasks.length === 0) return alert('请至少添加一个有效的子任务');
+                taskData.subTasks = subTasks;
+            } else {
+                let max = parseInt(document.getElementById('inputMax').value);
+                if (isNaN(max) || max < 1) return alert('上限必须是大于0的数字');
+                taskData.max = max;
+            }
+
+            if (editingTaskId) {
+                const index = tasks.findIndex(t => t.id === editingTaskId);
+                if (index !== -1) {
+                    let current = !isParent ? Math.min(tasks[index].current || 0, taskData.max) : 0;
+                    if (tasks[index].isParent !== isParent) current = 0;
+                    let originalData = tasks[index];
+                    tasks[index] = { ...originalData, ...taskData, current: current };
+                }
+            } else {
+                tasks.push({ id: Date.now(), current: 0, ...taskData });
+            }
+            saveData(); closeM('taskModal'); render();
+        }
+
+        function deleteTask() {
+            if (!editingTaskId) return;
+            if (!confirm('确定删除该任务吗？')) return;
+            tasks = tasks.filter(t => t.id !== editingTaskId);
+            saveData(); closeM('taskModal'); render();
+        }
+
+        // 名片系统
+        function renderProfile() {
+            const container = document.getElementById('page-profile');
+            container.innerHTML = '';
+            container.innerHTML += `<h3 style="margin-bottom:12px; color:var(--primary-dark);">我的名片</h3>`;
+            
+            if (profiles.length === 0) {
+                container.innerHTML += `<div style="text-align:center; color:#aaa; padding:20px 0;">还没有自己的名片，点击下方按钮添加。</div>`;
+            } else {
+                profiles.forEach(p => {
+                    container.innerHTML += `
+                        <div class="profile-card">
+                            <div class="profile-name">种星人·${p.name}</div>
+                            <div class="profile-server">${p.galaxy} · ${p.planet}</div>
+                            <div class="profile-ids">
+                                ${p.uid ? `<div class="id-box" onclick="copyText('${p.uid}', this)">UID: ${p.uid} 📋</div>` : ''}
+                                ${p.code ? `<div class="id-box" onclick="copyText('${p.code}', this)">星空码: ${p.code} 📋</div>` : ''}
+                            </div>
+                            <div class="profile-actions">
+                                <button class="btn-small" onclick="openProfileModal(${p.id})">编辑</button>
+                            </div>
+                        </div>
+                    `;
+                });
+            }
+            container.innerHTML += `<button class="btn-outline" style="width:100%; border-style:dashed; color:var(--primary-dark); border-color:var(--primary);" onclick="openProfileModal()">+ 添加新名片</button>`;
+            container.innerHTML += `
+                <div class="profile-card author">
+                    <div class="profile-tag">原作者</div>
+                    <div class="profile-name">种星人·苏铁</div>
+                    <div class="profile-server">禾夏星系 · 玄枵星</div>
+                    <div class="profile-ids">
+                        <div class="id-box" onclick="copyText('100766220', this)">UID: 100766220 📋</div>
+                        <div class="id-box" onclick="copyText('69D6CURA', this)">星空码: 69D6CURA 📋</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        function openProfileModal(id = null) {
+            openM('profileModal');
+            const btnDel = document.getElementById('btnDeleteProfile');
+            
+            if (id) {
+                editingProfileId = id;
+                document.getElementById('profileModalTitle').innerText = '编辑名片';
+                btnDel.style.display = 'block';
+                const p = profiles.find(x => x.id === id);
+                document.getElementById('pfName').value = p.name;
+                document.getElementById('pfGalaxy').value = p.galaxy;
+                document.getElementById('pfPlanet').value = p.planet;
+                document.getElementById('pfUid').value = p.uid;
+                document.getElementById('pfCode').value = p.code;
+            } else {
+                editingProfileId = null;
+                document.getElementById('profileModalTitle').innerText = '添加名片';
+                btnDel.style.display = 'none';
+                document.getElementById('pfName').value = '';
+                document.getElementById('pfGalaxy').value = '禾夏星系';
+                document.getElementById('pfPlanet').value = '';
+                document.getElementById('pfUid').value = '';
+                document.getElementById('pfCode').value = '';
+            }
+        }
+
+        function saveProfile() {
+            const name = document.getElementById('pfName').value.trim();
+            const galaxy = document.getElementById('pfGalaxy').value;
+            const planet = document.getElementById('pfPlanet').value.trim();
+            const uid = document.getElementById('pfUid').value.trim();
+            const code = document.getElementById('pfCode').value.trim();
+            if (!name) return alert('命名是必填项！');
+            if (!planet) return alert('星球名是必填项！');
+
+            let profileData = { name, galaxy, planet, uid, code };
+            if (editingProfileId) {
+                const index = profiles.findIndex(p => p.id === editingProfileId);
+                if (index !== -1) profiles[index] = { ...profiles[index], ...profileData };
+            } else {
+                profiles.push({ id: Date.now(), ...profileData });
+            }
+            localStorage.setItem('PetitPlanetProfiles_v16', JSON.stringify(profiles));
+            closeM('profileModal');
+            renderProfile();
+        }
+
+        function deleteProfile() {
+            if (!editingProfileId) return;
+            if (!confirm('确定删除此名片吗？')) return;
+            profiles = profiles.filter(p => p.id !== editingProfileId);
+            localStorage.setItem('PetitPlanetProfiles_v16', JSON.stringify(profiles));
+            closeM('profileModal');
+            renderProfile();
+        }
+
+        function openTimerModal(id) {
+            currentTimerTaskId = id;
+            openM('timerModal');
+            document.getElementById('timerHour').value = '0';
+            document.getElementById('timerMin').value = '30';
+        }
+        function startTimer() {
+            if(!currentTimerTaskId) return;
+            const h = parseInt(document.getElementById('timerHour').value) || 0;
+            const m = parseInt(document.getElementById('timerMin').value) || 0;
+            if(h === 0 && m === 0) return alert('请输入有效的时间');
+            const task = tasks.find(t => t.id === currentTimerTaskId);
+            if(task) { task.endTime = Date.now() + (h * 3600 + m * 60) * 1000; saveData(); closeM('timerModal'); render(); }
+        }
+        function cancelTimer(id) {
+            const task = tasks.find(t => t.id === id);
+            if(task && confirm('确定要取消计时吗？')) { task.endTime = 0; saveData(); render(); }
+        }
+        function updateTimerUI() {
+            tasks.filter(t => t.isTimer && t.endTime > 0).forEach(task => {
+                const timerTextEl = document.getElementById(`timer-text-${task.id}`);
+                if (timerTextEl) {
+                    const left = task.endTime - Date.now();
+                    if (left > 0) {
+                        const h = Math.floor(left / 3600000); const m = Math.floor((left % 3600000) / 60000); const s = Math.floor((left % 60000) / 1000);
+                        timerTextEl.innerHTML = `<span style="color:#f59e0b; font-weight:bold;">⏳ 剩余: ${h > 0 ? h+'小时'+m+'分'+s+'秒' : m+'分'+s+'秒'}</span><div style="color:var(--text-light); font-size:12px;">预计 ${formatTimeWithDate(task.endTime)} 完成</div>`;
+                    } else { render(); }
+                }
+            });
+        }
+
+        function copyText(text, element) {
+            if (navigator.clipboard && window.isSecureContext) {
+                navigator.clipboard.writeText(text).then(() => {
+                    let old = element.innerHTML; element.innerHTML = '已复制 ✓';
+                    setTimeout(() => { element.innerHTML = old; }, 1500);
+                });
+            } else {
+                let textArea = document.createElement("textarea");
+                textArea.value = text; document.body.appendChild(textArea); textArea.focus(); textArea.select();
+                try { document.execCommand('copy'); 
+                    let old = element.innerHTML; element.innerHTML = '已复制 ✓';
+                    setTimeout(() => { element.innerHTML = old; }, 1500);
+                } catch (err) {}
+                document.body.removeChild(textArea);
+            }
+        }
+
+        function downloadLocalFile() {
+            const backupData = { tasks: tasks, profiles: profiles, groupOrder: groupOrder, groupLocks: groupLocks, isGlobalSortLocked: isGlobalSortLocked };
+            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData));
+            const a = document.createElement('a'); a.href = dataStr; a.download = `星布谷地本地备份_${new Date().toLocaleDateString()}.json`;
+            document.body.appendChild(a); a.click(); a.remove();
+        }
+
+        function importLocalFile(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = function(e) {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    if (data.tasks) {
+                        if (!confirm('⚠️ 导入本地文件将覆盖当前数据，确定继续吗？')) return;
+                        tasks = data.tasks;
+                        profiles = data.profiles || [];
+                        groupOrder = data.groupOrder || groupOrder;
+                        groupLocks = data.groupLocks || groupLocks;
+                        isGlobalSortLocked = data.isGlobalSortLocked || false;
+                        
+                        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+                        localStorage.setItem('PetitPlanetProfiles_v16', JSON.stringify(profiles));
+                        localStorage.setItem('PetitPlanetGroupOrder_v16', JSON.stringify(groupOrder));
+                        localStorage.setItem('PetitPlanetGroupLocks_v16', JSON.stringify(groupLocks));
+                        localStorage.setItem('PetitPlanetGlobalLock_v16', JSON.stringify(isGlobalSortLocked));
+                        
+                        render(); alert('导入成功！');
+                    } else {
+                        alert('文件格式错误，缺少任务数据。');
+                    }
+                } catch (err) {
+                    alert('读取文件失败，请确保是有效的 JSON 文件。');
+                }
+            };
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        function openCloudModal() {
+            openM('cloudModal');
+            document.getElementById('ghToken').value = cloudConfig.token;
+            document.getElementById('ghGistId').value = cloudConfig.gistId;
+            document.getElementById('autoSyncToggle').checked = cloudConfig.autoSync;
+            updateCloudStatus(cloudConfig.token && cloudConfig.gistId ? '已连接' : '请先配置', '');
+        }
+        function updateCloudStatus(msg, type) {
+            const el = document.getElementById('cloudStatus');
+            el.innerText = msg;
+            el.className = 'cloud-status ' + type;
+        }
+        function saveCloudConfig() {
+            cloudConfig.token = document.getElementById('ghToken').value.trim();
+            cloudConfig.gistId = document.getElementById('ghGistId').value.trim();
+            localStorage.setItem('PlanetCloudConfig', JSON.stringify(cloudConfig));
+            updateCloudStatus('✅ 配置已保存', 'success');
+        }
+        function toggleAutoSync() {
+            cloudConfig.autoSync = document.getElementById('autoSyncToggle').checked;
+            localStorage.setItem('PlanetCloudConfig', JSON.stringify(cloudConfig));
+        }
+        function triggerAutoSync() {
+            if (!cloudConfig.autoSync || !cloudConfig.token || !cloudConfig.gistId) return;
+            if (syncTimer) clearTimeout(syncTimer);
+            syncTimer = setTimeout(() => { cloudUpload(true); }, 3000);
+        }
+        function cloudUpload(isSilent = false) {
+            if (!cloudConfig.token || !cloudConfig.gistId) {
+                if (!isSilent) return updateCloudStatus('请先保存配置', 'error');
+                return;
+            }
+            if (!isSilent) updateCloudStatus('正在打包上传...', '');
+            
+            const syncData = { tasks: tasks, profiles: profiles, groupOrder: groupOrder, groupLocks: groupLocks, isGlobalSortLocked: isGlobalSortLocked };
+            
+            fetch(`https://api.github.com/gists/${cloudConfig.gistId}`, {
+                method: 'PATCH',
+                headers: { 'Authorization': `token ${cloudConfig.token}`, 'Content-Type': 'application/json' },
+                body: JSON.stringify({ files: { 'planettasks.json': { content: JSON.stringify(syncData) } } })
+            }).then(res => {
+                if(res.ok) { if (!isSilent) updateCloudStatus(`✅ 上传成功`, 'success'); } 
+                else { if (!isSilent) updateCloudStatus('❌ 上传失败，请检查配置', 'error'); }
+            }).catch(e => { if (!isSilent) updateCloudStatus('❌ 网络错误', 'error'); });
+        }
+        function cloudDownload() {
+            if (!cloudConfig.token || !cloudConfig.gistId) return updateCloudStatus('请先保存配置', 'error');
+            if (!confirm('⚠️ 警告：从云端拉取将覆盖本地数据！确定吗？')) return;
+            
+            updateCloudStatus('正在拉取...', '');
+            fetch(`https://api.github.com/gists/${cloudConfig.gistId}`, {
+                headers: { 'Authorization': `token ${cloudConfig.token}` }
+            }).then(res => res.json()).then(data => {
+                const content = data.files['planettasks.json'] ? data.files['planettasks.json'].content : null;
+                if (!content) return updateCloudStatus('❌ 云端数据为空', 'error');
+                const parsedData = JSON.parse(content);
+                
+                if (parsedData.tasks) {
+                    tasks = parsedData.tasks;
+                    profiles = parsedData.profiles || [];
+                    groupOrder = parsedData.groupOrder || groupOrder;
+                    groupLocks = parsedData.groupLocks || groupLocks;
+                    isGlobalSortLocked = parsedData.isGlobalSortLocked || false;
+                    
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+                    localStorage.setItem('PetitPlanetProfiles_v16', JSON.stringify(profiles));
+                    localStorage.setItem('PetitPlanetGroupOrder_v16', JSON.stringify(groupOrder));
+                    localStorage.setItem('PetitPlanetGroupLocks_v16', JSON.stringify(groupLocks));
+                    localStorage.setItem('PetitPlanetGlobalLock_v16', JSON.stringify(isGlobalSortLocked));
+                    
+                    render(); updateCloudStatus(`✅ 拉取成功！`, 'success');
+                } else {
+                    updateCloudStatus('❌ 云端数据格式错误', 'error');
+                }
+            }).catch(e => updateCloudStatus('❌ 网络错误', 'error'));
+        }
+
+        // 启动
+        initData(); 
+        render();
+    </script>
+</body>
+</html>
