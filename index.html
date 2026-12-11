@@ -1324,47 +1324,79 @@
                 document.body.removeChild(textArea);
             }
         }
-
-        function downloadLocalFile() {
+        
+    // ==========================================
+    // 本地文件导入导出 (高兼容性修复版)
+    // ==========================================
+    function downloadLocalFile() {
+        try {
             const backupData = { tasks: tasks, profiles: profiles, groupOrder: groupOrder, groupLocks: groupLocks, isGlobalSortLocked: isGlobalSortLocked };
-            const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData));
-            const a = document.createElement('a'); a.href = dataStr; a.download = `星布谷地本地备份_${new Date().toLocaleDateString()}.json`;
-            document.body.appendChild(a); a.click(); a.remove();
+            const dataStr = JSON.stringify(backupData, null, 2);
+            
+            // 使用 Blob 兼容所有 WebView
+            const blob = new Blob([dataStr], {type: "application/json;charset=utf-8"});
+            const url = URL.createObjectURL(blob);
+            
+            const a = document.createElement('a'); 
+            a.href = url; 
+            a.download = `星布谷地备份_${new Date().toLocaleDateString()}.json`;
+            document.body.appendChild(a); 
+            a.click(); 
+            a.remove();
+            
+            // 释放内存
+            setTimeout(() => URL.revokeObjectURL(url), 1000);
+        } catch (err) {
+            alert('导出失败：' + err.message);
         }
-
-        function importLocalFile(event) {
-            const file = event.target.files[0];
-            if (!file) return;
-            const reader = new FileReader();
-            reader.onload = function(e) {
-                try {
-                    const data = JSON.parse(e.target.result);
-                    if (data.tasks) {
-                        if (!confirm('⚠️ 导入本地文件将覆盖当前数据，确定继续吗？')) return;
-                        tasks = data.tasks;
-                        profiles = data.profiles || [];
-                        groupOrder = data.groupOrder || groupOrder;
-                        groupLocks = data.groupLocks || groupLocks;
-                        isGlobalSortLocked = data.isGlobalSortLocked || false;
-                        
-                        localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
-                        localStorage.setItem('PetitPlanetProfiles_v16', JSON.stringify(profiles));
-                        localStorage.setItem('PetitPlanetGroupOrder_v16', JSON.stringify(groupOrder));
-                        localStorage.setItem('PetitPlanetGroupLocks_v16', JSON.stringify(groupLocks));
-                        localStorage.setItem('PetitPlanetGlobalLock_v16', JSON.stringify(isGlobalSortLocked));
-                        
-                        render(); alert('导入成功！');
-                    } else {
-                        alert('文件格式错误，缺少任务数据。');
-                    }
-                } catch (err) {
-                    alert('读取文件失败，请确保是有效的 JSON 文件。');
+    }
+    
+    function importLocalFile(event) {
+        const file = event.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        
+        reader.onload = function(e) {
+            try {
+                let content = e.target.result;
+                
+                // 1. 去除某些系统自动添加的 BOM 头（不可见字符）
+                if (content.charCodeAt(0) === 0xFEFF) {
+                    content = content.slice(1);
                 }
-            };
-            reader.readAsText(file);
-            event.target.value = '';
-        }
-
+                // 2. 去除首尾空白
+                content = content.trim();
+    
+                const data = JSON.parse(content);
+                
+                if (data.tasks && Array.isArray(data.tasks)) {
+                    if (!confirm('⚠️ 导入本地文件将覆盖当前数据，确定继续吗？')) return;
+                    
+                    tasks = data.tasks;
+                    profiles = data.profiles || [];
+                    groupOrder = data.groupOrder || groupOrder;
+                    groupLocks = data.groupLocks || groupLocks;
+                    isGlobalSortLocked = data.isGlobalSortLocked || false;
+                    
+                    localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks));
+                    localStorage.setItem('PetitPlanetProfiles_v16', JSON.stringify(profiles));
+                    localStorage.setItem('PetitPlanetGroupOrder_v16', JSON.stringify(groupOrder));
+                    localStorage.setItem('PetitPlanetGroupLocks_v16', JSON.stringify(groupLocks));
+                    localStorage.setItem('PetitPlanetGlobalLock_v16', JSON.stringify(isGlobalSortLocked));
+                    
+                    render(); 
+                    alert('✅ 导入成功！数据已恢复。');
+                } else {
+                    alert('文件格式错误，未找到任务数据 (tasks)。');
+                }
+            } catch (err) {
+                alert('读取失败！请确认你选择的是之前导出的 .json 文件，而不是 .txt 或者网页文件。\n报错信息：' + err.message);
+            }
+        };
+        reader.readAsText(file);
+        event.target.value = ''; // 清空 input，允许重复选择同一个文件
+    }
+        
         function openCloudModal() {
             openM('cloudModal');
             document.getElementById('ghToken').value = cloudConfig.token;
