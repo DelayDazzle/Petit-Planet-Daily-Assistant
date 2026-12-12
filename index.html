@@ -2147,6 +2147,16 @@
                 };
                 const dataStr = JSON.stringify(backupData, null, 2);
 
+                // 获取当前时间并格式化：YYYY-MM-DD_HH-mm-ss
+                const now = new Date();
+                const year = now.getFullYear();
+                const month = String(now.getMonth() + 1).padStart(2, '0');
+                const day = String(now.getDate()).padStart(2, '0');
+                const hours = String(now.getHours()).padStart(2, '0');
+                const minutes = String(now.getMinutes()).padStart(2, '0');
+                const seconds = String(now.getSeconds()).padStart(2, '0');
+                const timeStr = `${year}-${month}-${day}_${hours}-${minutes}-${seconds}`;
+
                 // 使用 Blob 兼容所有 WebView
                 const blob = new Blob([dataStr], {
                     type: "application/json;charset=utf-8"
@@ -2155,14 +2165,13 @@
 
                 const a = document.createElement('a');
                 a.href = url;
-                a.download = `星布谷地备份_${new Date().toLocaleDateString()}.json`;
+                a.download = `星布谷地备份_${timeStr}.json`; // 这里加上了时间
                 document.body.appendChild(a);
                 a.click();
                 a.remove();
 
                 // 释放内存
-                setTimeout(() => URL.revokeObjectURL(url),
-                1000);
+                setTimeout(() => URL.revokeObjectURL(url), 1000);
             } catch (err) {
                 alert('导出失败：' + err.message);
             }
