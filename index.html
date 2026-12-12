@@ -512,25 +512,91 @@
             if (d.getFullYear() !== now.getFullYear()) dateStr = `${d.getFullYear()}年${dateStr}`;
             return `${dateStr} ${d.getHours().toString().padStart(2, '0')}:${d.getMinutes().toString().padStart(2, '0')}`;
         }
-
+        
+        
+        // ==========================================
+        // 防崩溃、防白屏、防死循环核心修复区
+        // ==========================================
+        let isRendering = false; // 渲染防抖锁
+        
         function checkResets() {
-            let now = Date.now(); let hasChanged = false;
-            tasks.forEach(task => {
-                if (task.resetType !== 'none' && task.nextReset && now >= task.nextReset) {
-                    if (task.isParent) { task.subTasks.forEach(st => st.current = 0); } 
-                    else { 
-                        task.current = 0; 
-                        if(task.isTimer) task.endTime = 0; 
-                        if(task.isDinner) task.invitedList = []; // 聚餐重置清空邀请列表
+            try {
+                let now = Date.now(); 
+                let hasChanged = false;
+                
+                tasks.forEach(task => {
+                    // 只有存在下一次刷新时间，且当前时间超过了刷新时间才执行
+                    if (task.resetType !== 'none' && task.nextReset && now >= task.nextReset) {
+                        if (task.isParent) { 
+                            if(task.subTasks) task.subTasks.forEach(st => st.current = 0); 
+                        } else { 
+                            task.current = 0; 
+                            if(task.isTimer) task.endTime = 0; 
+                            if(task.isDinner) task.invitedList = []; 
+                        }
+                        hasChanged = true;
+                        
+                        // 【核心保护】计算下次刷新时间，增加防死循环锁
+                        let count = 0;
+                        if (task.resetType === 'daily') { 
+                            let next = task.nextReset; 
+                            while (next <= now && count < 365) { next += 24 * 3600 * 1000; count++; } 
+                            task.nextReset = next; 
+                        } else if (task.resetType === 'weekly') { 
+                            let next = task.nextReset; 
+                            while (next <= now && count < 52) { next += 7 * 24 * 3600 * 1000; count++; } 
+                            task.nextReset = next; 
+                        } else if (task.resetType === 'custom_days') {
+                            let intervalMs = (task.interval || 1) * 24 * 3600 * 1000; // 防止 interval 为 undefined
+                            let next = task.nextReset; 
+                            while (next <= now && count < 365) { next += intervalMs; count++; } 
+                            task.nextReset = next; 
+                        }
                     }
-                    hasChanged = true;
-                    if (task.resetType === 'daily') { let next = task.nextReset; while (next <= now) next += 24 * 3600 * 1000; task.nextReset = next; } 
-                    else if (task.resetType === 'weekly') { let next = task.nextReset; while (next <= now) next += 7 * 24 * 3600 * 1000; task.nextReset = next; } 
-                    else if (task.resetType === 'custom_days') { let next = task.nextReset; let intervalMs = task.interval * 24 * 3600 * 1000; while (next <= now) next += intervalMs; task.nextReset = next; }
+                });
+                
+                if (hasChanged) { 
+                    saveData(); 
+                    render(); 
                 }
-            });
-            if (hasChanged) { saveData(); render(); }
+            } catch (e) {
+                console.error("重置检查报错:", e);
+            }
         }
+        
+        function isTaskDone(task) {
+            if (task.isTimer) return task.endTime > 0 && Date.now() >= task.endTime;
+            if (task.isParent) { 
+                if (!task.subTasks || task.subTasks.length === 0) return false; 
+                return task.subTasks.every(st => st.current >= st.max); 
+            }
+            return task.current >= task.max;
+        }
+        
+        // 包装 render，防止同时多次渲染导致 DOM 崩溃
+        const originalRender = render;
+        window.render = function() {
+            if (isRendering) return;
+            isRendering = true;
+            try {
+                originalRender();
+            } catch (e) {
+                console.error("渲染崩溃:", e);
+            } finally {
+                isRendering = false;
+            }
+        };
+        
+        // 监听前后台切换，解决切后台后定时器堆积导致的崩溃
+        document.addEventListener("visibilitychange", function() {
+            if (document.visibilityState === 'visible') {
+                // 回到前台时，强制检查一次重置并重新渲染
+                setTimeout(() => {
+                    checkResets();
+                    render();
+                }, 100);
+            }
+        });
         setInterval(checkResets, 60000); 
         setInterval(updateTimerUI, 1000); 
 
